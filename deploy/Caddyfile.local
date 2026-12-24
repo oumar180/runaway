@@ -1,0 +1,15 @@
+# The site and the API behind one address, on this machine only, without HTTPS. See compose.local.yaml.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+}
