@@ -47,7 +47,8 @@ set -a
 # shellcheck disable=SC1090
 . "./$ENV_FILE"
 set +a
-if ! curl --silent --show-error --fail --insecure --max-time 20 \
+# The very first start has to obtain a certificate: a few seconds, during which the proxy refuses.
+if ! curl --silent --show-error --fail --insecure --max-time 20 --retry 15 --retry-delay 2 --retry-all-errors \
   --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/api/ready" > /dev/null; then
   echo "ÉCHEC : /api/ready ne répond pas. Retour arrière : docs/DEPLOIEMENT.md." >&2
   echo "Version précédente : $PREVIOUS. Sauvegarde : $BACKUP_FILE" >&2
