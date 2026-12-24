@@ -730,9 +730,6 @@ input[aria-invalid='true'] {
 .ls-route {
   stroke: var(--cream);
 }
-.ls-mirror .ls-once {
-  display: none;
-}
 .sky-equilibre {
   background: var(--rose);
 }
