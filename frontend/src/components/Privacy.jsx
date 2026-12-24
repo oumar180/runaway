@@ -2,13 +2,11 @@
 export function Privacy() {
   return (
     <article className="prose-page" aria-labelledby="privacy-title">
-      <p className="eyebrow">Confidentialité</p>
-      <h1 id="privacy-title" className="display-sm">
+      <h1 id="privacy-title" className="title-big">
         Ce que Runaway garde, et comment l’effacer.
       </h1>
       <p className="lead">
-        Runaway est un prototype étudiant. Il n’a ni compte, ni mot de passe, ni publicité, ni mesure d’audience. Il
-        n’est pas encore en ligne : en local, tout reste sur votre machine.
+        Runaway est un projet étudiant. Il n’a ni compte, ni mot de passe, ni publicité, ni mesure d’audience.
       </p>
 
       <h2>Sur le serveur, pour chaque voyage</h2>
@@ -18,9 +16,11 @@ export function Privacy() {
           ambiance.
         </li>
         <li>Le programme et vos modifications, les montants du budget, les décisions «&nbsp;On garde&nbsp;».</li>
+        <li>Les 60 dernières versions du voyage, pour pouvoir revenir en arrière.</li>
+        <li>La position des activités que vous situez sur la carte.</li>
         <li>Les dates de création, de dernière modification et de dernière ouverture, et le numéro de révision.</li>
         <li>
-          Une empreinte de la clé de lecture et de la clé organisateur, jamais les clés elles-mêmes : le serveur peut
+          Une empreinte de la clé de lecture et de la clé d’organisateur, jamais les clés elles-mêmes : le serveur peut
           vérifier une clé, pas la retrouver.
         </li>
       </ul>
@@ -33,8 +33,8 @@ export function Privacy() {
       <ul>
         <li>La liste des voyages ouverts sur cet appareil, avec leur clé de lecture.</li>
         <li>
-          La clé organisateur des voyages que vous avez créés. Elle n’est envoyée qu’au serveur de Runaway, pour prouver
-          vos droits.
+          La clé d’organisateur des voyages que vous avez créés. Elle n’est envoyée qu’au serveur de Runaway, pour
+          prouver vos droits.
         </li>
         <li>Votre choix de mettre l’ambiance animée en pause.</li>
       </ul>
@@ -47,29 +47,43 @@ export function Privacy() {
         journaux techniques contiennent seulement la méthode, l’adresse de la page appelée (avec l’identifiant du
         voyage), le code de réponse, la durée et un identifiant de requête.
       </p>
-      <p>
-        Une exception : les polices de caractères viennent de Google Fonts. En les téléchargeant, votre navigateur
-        transmet votre adresse IP à Google.
-      </p>
+
+      <h2>Ce qui sort de Runaway</h2>
+      <ul>
+        <li>
+          <strong>Quand vous cherchez un lieu :</strong> le texte de votre recherche est envoyé à OpenStreetMap par le
+          serveur, sans votre adresse IP ni le nom du voyage. La réponse est gardée pour ne pas le demander deux fois.
+        </li>
+        <li>
+          <strong>Quand une IA écrit le premier programme :</strong> la destination, la ville de départ, le mois, le
+          nombre de jours, la taille du groupe et l’ambiance sont envoyés à OpenRouter, qui les transmet à un
+          fournisseur de modèle. Le plafond, le budget et vos notes ne sont jamais envoyés. Le formulaire vous dit si
+          une IA est utilisée. Le serveur garde le coût de chaque demande, sans lien avec votre voyage.
+        </li>
+        <li>
+          <strong>Quand vous ouvrez un lien OpenStreetMap ou Google Maps :</strong> vous quittez Runaway, et ce site
+          reçoit votre adresse IP et le lieu demandé.
+        </li>
+      </ul>
+      <p>Rien d’autre : les polices de caractères et les illustrations viennent du même serveur que la page.</p>
 
       <h2>Pourquoi</h2>
       <p>
         Uniquement pour faire fonctionner le carnet partagé (afficher, modifier, partager en lecture) et pour éviter
-        qu’un script remplisse la base. Les données ne sont ni vendues, ni partagées, ni analysées.
+        qu’un script remplisse la base. Les données ne sont ni vendues, ni utilisées pour autre chose.
       </p>
 
       <h2>Combien de temps</h2>
       <p>
-        Un voyage que personne n’a ouvert depuis 12 mois (valeur réglable sur le serveur) peut être supprimé par la
-        purge de conservation. Chaque ouverture repousse ce délai. Pour l’instant, la purge se lance à la main : elle
-        n’est pas encore automatique.
+        Un voyage que personne n’a ouvert depuis 12 mois (durée réglable sur le serveur) est supprimé, avec son
+        historique, par un nettoyage prévu chaque jour sur le serveur en ligne. Chaque ouverture repousse ce délai.
       </p>
 
       <h2>Comment effacer</h2>
       <ul>
         <li>
           <strong>Vous organisez le voyage :</strong> onglet Carnet, «&nbsp;Supprimer ce voyage&nbsp;». La suppression
-          est définitive et vaut pour tout le monde : le lien de lecture ne fonctionnera plus.
+          est définitive, historique compris, et vaut pour tout le monde.
         </li>
         <li>
           <strong>Vous avez reçu un lien de lecture :</strong> seul l’organisateur peut supprimer le voyage. Vous pouvez
@@ -77,11 +91,11 @@ export function Privacy() {
         </li>
         <li>
           <strong>Tout ce que garde votre navigateur :</strong> effacez les données du site dans ses réglages. Les clés
-          organisateur disparaissent alors aussi : pensez à les sauvegarder avant.
+          d’organisateur disparaissent alors aussi : pensez à les sauvegarder avant.
         </li>
       </ul>
 
-      <p className="fine">Dernière mise à jour : 31 octobre 2026.</p>
+      <p className="fine">Dernière mise à jour : 24 décembre 2026.</p>
       <p>
         <a className="btn btn-ghost" href="#">
           Retour à l’accueil

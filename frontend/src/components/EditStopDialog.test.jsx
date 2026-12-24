@@ -123,3 +123,57 @@ describe('editing', () => {
     expect(screen.getByLabelText('Nom')).toHaveValue('Port sud');
   });
 });
+
+describe('moment and way to get there', () => {
+  it('sends only what changed, and raises no doubt for it', async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn().mockResolvedValue({});
+    renderDialog(target, { mutate });
+    await user.selectOptions(screen.getByLabelText('Moment'), 'soir');
+    await user.selectOptions(screen.getByLabelText('Moyen'), 'velo');
+    await user.type(screen.getByLabelText('Durée en minutes'), '75');
+    await user.click(screen.getByLabelText('J’ai vérifié cette durée'));
+    await user.click(screen.getByRole('button', { name: 'Comparer les changements' }));
+    expect(screen.getByRole('table', { name: 'Avant et après' })).toHaveTextContent('À vélo, 1 h 15 (vérifiée)');
+    expect(screen.queryByText(/Ça implique/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Appliquer' }));
+    expect(mutate).toHaveBeenCalledWith('/days/2/stops/0', 'PATCH', {
+      moment: 'soir',
+      travel: { mode: 'velo', minutes: 75, confirmed: true },
+    });
+  });
+
+  it('refuses an impossible duration', async () => {
+    const user = userEvent.setup();
+    renderDialog(target);
+    await user.selectOptions(screen.getByLabelText('Moyen'), 'train');
+    await user.type(screen.getByLabelText('Durée en minutes'), '2h');
+    await user.click(screen.getByRole('button', { name: 'Comparer les changements' }));
+    expect(screen.getByText(/un nombre de minutes/)).toBeInTheDocument();
+  });
+
+  it('warns that a renamed activity loses its position', async () => {
+    const user = userEvent.setup();
+    renderDialog({ ...target, stop: { ...stop, place: { state: 'confirmed' } } });
+    await user.type(screen.getByLabelText('Nom'), ' sud');
+    await user.click(screen.getByRole('button', { name: 'Comparer les changements' }));
+    expect(screen.getByText(/Sa position sur la carte/)).toBeInTheDocument();
+  });
+});
+
+describe('adding', () => {
+  it('starts in the city of the trip and needs only a name', async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn().mockResolvedValue({});
+    renderDialog({ day: 3, adding: true }, { mutate, defaultCity: 'Honfleur' });
+    await user.click(screen.getByRole('button', { name: 'Ajouter au programme' }));
+    expect(screen.getByText(/Nom : ce champ ne peut pas être vide/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Nom'), 'Marché');
+    await user.click(screen.getByRole('button', { name: 'Ajouter au programme' }));
+    expect(mutate).toHaveBeenCalledWith('/days/3/stops', 'POST', {
+      name: 'Marché',
+      city: 'Honfleur',
+      category: 'activite',
+    });
+  });
+});

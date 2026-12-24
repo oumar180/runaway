@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { centsToInput, euros, inputToCents, plural } from '../lib/format.js';
+import { UNITS, centsToInput, euros, inputToCents, plural } from '../lib/format.js';
 import { Icon } from './Icon.jsx';
+import { Verdict, nothingKnown } from './Verdict.jsx';
 
 const SCENARIOS = [
   ['low', 'Bas'],
@@ -31,27 +32,27 @@ function checkDraft(draft) {
   return errors;
 }
 
-function Conclusion({ scenario }) {
-  // No verdict on an incomplete budget, whatever the data says.
-  if (scenario.complete && scenario.within_budget === true) {
-    return (
-      <p className="status status-ok">
-        <Icon name="check" size={16} /> Dans le plafond
-      </p>
-    );
-  }
-  if (scenario.complete && scenario.within_budget === false) {
-    return (
-      <p className="status status-danger">
-        <Icon name="alert" size={16} /> Au-dessus du plafond
-      </p>
-    );
-  }
+// Low to high on one axis, with the ceiling. Positions come from the ratios computed by the server.
+function Range({ scenarios }) {
+  const [low, central, high] = SCENARIOS.map(([key]) => scenarios[key].ceiling_ratio ?? 0);
+  if (!high) return null;
+  const end = Math.max(1.25, high * 1.12);
+  const at = ratio => `${((ratio / end) * 100).toFixed(2)}%`;
+  const from = (start, stop) => ({ left: at(start), right: `calc(100% - ${at(stop)})` });
   return (
-    <p className="status status-unknown">
-      <Icon name="info" size={16} /> Impossible de conclure :{' '}
-      {plural(scenario.missing_items.length, 'poste inconnu', 'postes inconnus')}
-    </p>
+    <div className="range" aria-hidden="true">
+      <div className="range-track">
+        {low <= 1 && <span className="range-under" style={from(low, Math.min(high, 1))} />}
+        {high > 1 && <span className="range-over" style={from(Math.max(low, 1), high)} />}
+        {!scenarios.high.complete && <span className="range-open" style={{ left: at(high) }} />}
+        <span className="range-mark range-central" style={{ left: at(central) }}>
+          <span>Central</span>
+        </span>
+        <span className="range-mark range-ceiling" style={{ left: at(1) }}>
+          <span>Plafond</span>
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -78,11 +79,15 @@ export function Budget({ trip, canEdit, mutate, announce }) {
     [draft, linesKey],
   );
   const perPerson = view === 'person';
-  const ceiling = perPerson ? budget.ceiling_cents : budget.group_ceiling_cents;
   const amount = scenario => (perPerson ? scenario.known_total_cents : scenario.group_known_total_cents);
+  const margin = scenario => (perPerson ? scenario.margin_cents : scenario.group_margin_cents);
+  const left = scenario => (perPerson ? scenario.remaining_cents : scenario.group_remaining_cents);
 
+  // Typing an amount again, or saying how it counts, is looking at it again.
   function update(index, key, value) {
-    setDraft(current => current.map((line, i) => (i === index ? { ...line, [key]: value } : line)));
+    setDraft(current =>
+      current.map((line, i) => (i === index ? { ...line, needs_review: false, [key]: value } : line)),
+    );
   }
 
   async function save(event) {
@@ -98,10 +103,12 @@ export function Budget({ trip, canEdit, mutate, announce }) {
         lines: draft.map(line => ({
           key: line.key,
           shared: line.shared,
+          unit: line.unit || 'stay',
+          needs_review: !!line.needs_review,
           ...Object.fromEntries(SCENARIOS.map(([key]) => [key, inputToCents(line[key])])),
         })),
       });
-      announce('Budget enregistré et recalculé par le serveur.');
+      announce('Budget enregistré et recalculé.');
     } catch (e) {
       setFailure(e.message);
     } finally {
@@ -111,106 +118,107 @@ export function Budget({ trip, canEdit, mutate, announce }) {
 
   return (
     <div className="budget">
-      <div className="budget-top">
-        <div className="ceiling-block">
-          <p className="eyebrow">
-            Plafond {perPerson ? 'par personne' : `du groupe · ${trip.preferences.travelers} voyageurs`}
+      <section className="budget-summary" aria-labelledby="budget-ceiling">
+        <div className="budget-top">
+          <p id="budget-ceiling" className="budget-ceiling">
+            <strong>{euros(perPerson ? budget.ceiling_cents : budget.group_ceiling_cents)}</strong>
+            <span>
+              {perPerson
+                ? 'de plafond par personne, pour tout le séjour'
+                : `de plafond pour les ${trip.preferences.travelers} voyageurs`}
+            </span>
           </p>
-          <p className="figure">{euros(ceiling)}</p>
-          <p className="fine">Ce que le groupe accepte de dépenser pour tout le séjour, pas une estimation.</p>
+          <fieldset className="view-toggle">
+            <legend className="sr-only">Afficher les montants</legend>
+            <div className="segmented">
+              <label className="segment">
+                <input type="radio" name="budget-view" checked={perPerson} onChange={() => setView('person')} />
+                <span>Par personne</span>
+              </label>
+              <label className="segment">
+                <input type="radio" name="budget-view" checked={!perPerson} onChange={() => setView('group')} />
+                <span>Pour le groupe</span>
+              </label>
+            </div>
+          </fieldset>
         </div>
-        <fieldset className="view-toggle">
-          <legend>Afficher les montants</legend>
-          <div className="segmented">
-            <label className="segment">
-              <input type="radio" name="budget-view" checked={perPerson} onChange={() => setView('person')} />
-              <span>Par personne</span>
-            </label>
-            <label className="segment">
-              <input type="radio" name="budget-view" checked={!perPerson} onChange={() => setView('group')} />
-              <span>Pour le groupe</span>
-            </label>
-          </div>
-        </fieldset>
-      </div>
-
-      {trip.is_example && (
-        <p className="notice notice-info">
-          <Icon name="info" /> Montants fictifs de démonstration : aucun tarif n’a été consulté ni vérifié.
-        </p>
-      )}
-      {dirty && (
-        <p className="notice notice-warn">
-          <Icon name="alert" /> Montants modifiés mais pas encore enregistrés : le résumé ci-dessous correspond à la
-          dernière version sauvegardée.
-        </p>
-      )}
-
-      <div className="scenarios">
-        {SCENARIOS.map(([key, label]) => {
-          const scenario = budget.scenarios[key];
-          return (
-            <section key={key} className={`scenario scenario-${key}`} aria-labelledby={`scenario-${key}`}>
-              <h3 id={`scenario-${key}`} className="scenario-title">
-                Scénario {label.toLowerCase()}
-              </h3>
-              <dl>
-                <div>
-                  <dt>Sous-total connu</dt>
-                  <dd className="figure-sm">{euros(amount(scenario))}</dd>
-                </div>
-                <div>
-                  <dt>Total complet</dt>
-                  <dd className="figure-sm">
-                    {scenario.complete ? euros(amount(scenario)) : <span className="unknown">Inconnu</span>}
-                  </dd>
-                </div>
-              </dl>
-              <Conclusion scenario={scenario} />
-              {scenario.missing_items.length > 0 && (
-                <p className="fine">Manque : {scenario.missing_items.join(', ')}.</p>
-              )}
-            </section>
-          );
-        })}
-      </div>
-      <p className="fine method">
-        Calcul côté serveur : frais communs divisés entre {plural(trip.preferences.travelers, 'voyageur')}, marge de{' '}
-        {budget.margin_percent} % appliquée une seule fois, arrondi à la fin. Les sous-totaux incluent la marge. Les
-        scénarios ne sont pas des probabilités.
-      </p>
+        <Range scenarios={budget.scenarios} />
+        <div className="scenarios">
+          {SCENARIOS.map(([key, label]) => {
+            const scenario = budget.scenarios[key];
+            const spare = left(scenario);
+            const empty = nothingKnown(scenario);
+            return (
+              <section key={key} className={`scenario scenario-${key}`} aria-labelledby={`scenario-${key}`}>
+                <h3 id={`scenario-${key}`}>Scénario {label.toLowerCase()}</h3>
+                <dl>
+                  {!empty && (
+                    <div>
+                      <dt>{scenario.complete ? 'Total' : 'Déjà connu'}</dt>
+                      <dd className="figure">{euros(amount(scenario))}</dd>
+                    </div>
+                  )}
+                  {!scenario.complete && (
+                    <div>
+                      <dt>Total</dt>
+                      <dd className="unknown">Inconnu</dd>
+                    </div>
+                  )}
+                </dl>
+                <Verdict scenario={scenario} />
+                {scenario.missing_items.length > 0 && (
+                  <p className="fine">Manque : {scenario.missing_items.join(', ')}.</p>
+                )}
+                {!empty && spare != null && spare >= 0 && (
+                  <p className="fine">
+                    {scenario.complete ? 'Reste' : 'Reste au mieux'} {euros(spare)} sous le plafond.
+                  </p>
+                )}
+                {margin(scenario) > 0 && <p className="fine">Dont {euros(margin(scenario))} de marge.</p>}
+              </section>
+            );
+          })}
+        </div>
+      </section>
 
       <form onSubmit={save} className="budget-form" noValidate>
-        <h3 className="display-xs">Les cinq postes, pour tout le séjour</h3>
-        <p className="muted">Laissez vide ce que vous ne savez pas encore. Saisissez 0 pour un coût nul assumé.</p>
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="Tableau des postes de budget, défilable">
-          <table className="budget-table">
-            <thead>
-              <tr>
-                <th scope="col">Poste</th>
-                {SCENARIOS.map(([key, label]) => (
-                  <th scope="col" key={key}>
-                    {label} (€)
-                  </th>
-                ))}
-                <th scope="col">Montant saisi pour</th>
-              </tr>
-            </thead>
-            <tbody>
-              {draft.map((line, index) => (
-                <tr key={line.key} className={errors[line.key] ? 'row-invalid' : ''}>
-                  <th scope="row">
+        <h3 className="title">Les cinq postes</h3>
+        <p className="muted">
+          Laissez vide ce que vous ne savez pas encore, écrivez 0 si c’est vraiment gratuit.
+          {trip.is_example && ' Les montants de cet exemple sont inventés.'}
+        </p>
+        <table className="budget-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                Poste
+              </th>
+              {SCENARIOS.map(([key, label]) => (
+                <th scope="col" role="columnheader" key={key}>
+                  {label} (€)
+                </th>
+              ))}
+              <th scope="col" role="columnheader">
+                Le montant est
+              </th>
+              <th scope="col" role="columnheader" className="cell-total">
+                {perPerson ? 'Par personne' : 'Pour le groupe'}
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {draft.map((line, index) => {
+              const post = budget.scenarios.central.posts?.[index];
+              const total = post && (perPerson ? post.cents : post.group_cents);
+              return (
+                <tr key={line.key} role="row" className={errors[line.key] ? 'row-invalid' : ''}>
+                  <th scope="row" role="rowheader">
                     {line.label}
-                    {errors[line.key] && (
-                      <span className="cell-error">
-                        <Icon name="alert" size={14} /> {errors[line.key]}
-                      </span>
-                    )}
                   </th>
                   {SCENARIOS.map(([key, label]) => {
                     const cellError = errors[`${line.key}.${key}`];
                     return (
-                      <td key={key}>
+                      <td key={key} role="cell" data-label={label}>
                         {canEdit ? (
                           <>
                             <input
@@ -235,34 +243,77 @@ export function Budget({ trip, canEdit, mutate, announce }) {
                       </td>
                     );
                   })}
-                  <td>
+                  <td role="cell" className="cell-basis">
                     {canEdit ? (
-                      <select
-                        value={line.shared ? 'group' : 'person'}
-                        aria-label={`${line.label} : montant saisi pour`}
-                        onChange={e => update(index, 'shared', e.target.value === 'group')}
-                      >
-                        <option value="person">chaque personne</option>
-                        <option value="group">tout le groupe (partagé)</option>
-                      </select>
-                    ) : line.shared ? (
-                      'tout le groupe'
+                      <>
+                        <select
+                          value={line.shared ? 'group' : 'person'}
+                          aria-label={`${line.label} : montant par personne ou pour le groupe`}
+                          onChange={e => update(index, 'shared', e.target.value === 'group')}
+                        >
+                          <option value="person">par personne</option>
+                          <option value="group">pour le groupe</option>
+                        </select>
+                        <select
+                          value={line.unit || 'stay'}
+                          aria-label={`${line.label} : montant pour le séjour, par nuit ou par jour`}
+                          onChange={e => update(index, 'unit', e.target.value)}
+                        >
+                          {Object.entries(UNITS).map(([value, text]) => (
+                            <option key={value} value={value}>
+                              {text}
+                            </option>
+                          ))}
+                        </select>
+                      </>
                     ) : (
-                      'chaque personne'
+                      `${line.shared ? 'pour le groupe' : 'par personne'}, ${UNITS[line.unit || 'stay']}`
                     )}
                   </td>
+                  <td role="cell" className="cell-total" data-label="Central, pour le séjour">
+                    <span className={total == null ? 'unknown' : ''}>{euros(total)}</span>
+                  </td>
+                  {(errors[line.key] || line.needs_review) && (
+                    <td role="cell" className="cell-note">
+                      {errors[line.key] && (
+                        <span className="cell-error">
+                          <Icon name="alert" size={14} /> {errors[line.key]}
+                        </span>
+                      )}
+                      {line.needs_review && (
+                        <span className="review">
+                          <Icon name="alert" size={16} /> Le voyage a changé : ce montant est à revoir
+                          {canEdit && (
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => update(index, 'needs_review', false)}
+                            >
+                              Il est toujours bon
+                            </button>
+                          )}
+                        </span>
+                      )}
+                    </td>
+                  )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="fine">
+          La dernière colonne et les totaux sont calculés par le serveur : frais du groupe divisés entre{' '}
+          {plural(trip.preferences.travelers, 'voyageur')}, marge de {budget.margin_percent} % ajoutée une seule fois à
+          la fin.
+        </p>
         {failure && (
           <p className="notice notice-danger" role="alert">
             <Icon name="alert" /> {failure} Vos montants sont conservés.
           </p>
         )}
         {canEdit ? (
-          <div className="form-actions">
+          <div className={`save-bar ${dirty ? 'save-bar-on' : ''}`}>
+            <p>{dirty ? 'Montants modifiés, pas encore enregistrés.' : 'Tout est enregistré.'}</p>
             <button
               type="button"
               className="btn btn-quiet"
@@ -273,7 +324,7 @@ export function Budget({ trip, canEdit, mutate, announce }) {
                 setErrors({});
               }}
             >
-              Annuler les modifications
+              Annuler
             </button>
             {/* aria-disabled: once saved, the button must keep the keyboard focus. */}
             <button type="submit" className="btn btn-primary" aria-disabled={!dirty || busy} aria-busy={busy}>
@@ -281,7 +332,7 @@ export function Budget({ trip, canEdit, mutate, announce }) {
             </button>
           </div>
         ) : (
-          <p className="fine">Lecture seule : seul l’organisateur peut modifier les montants.</p>
+          <p className="fine">Seul l’organisateur peut modifier les montants.</p>
         )}
       </form>
     </div>

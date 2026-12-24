@@ -78,11 +78,8 @@ export function JournalDialog({ open, onClose }) {
       .catch(() => setFailed(true));
   }, [open, source]);
   return (
-    <Dialog open={open} onClose={onClose} title="Journal des modifications" eyebrow="Coulisses du projet" wide>
-      <p className="muted">
-        Ce que j’ai changé, pourquoi, et ce qui a réellement été vérifié. Fichier source :{' '}
-        <code>JOURNAL_DES_MODIFICATIONS.md</code>.
-      </p>
+    <Dialog open={open} onClose={onClose} title="Journal du projet" wide>
+      <p className="muted">Ce qui a changé, pourquoi, et ce qui a réellement été vérifié.</p>
       {failed ? (
         <p className="notice notice-danger" role="alert">
           Le journal n’a pas pu être chargé.

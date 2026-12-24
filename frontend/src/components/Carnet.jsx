@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../lib/api.js';
+import { api, copyText } from '../lib/api.js';
 import { CATEGORIES, dayDate } from '../lib/format.js';
 import { tripHash } from '../lib/route.js';
 import { forgetTrip, rememberTrip } from '../lib/storage.js';
@@ -38,15 +38,6 @@ function downloadJson(trip) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function copy(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function OrganizerKey({ trip, editToken, onUnlocked }) {
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState('');
@@ -57,8 +48,8 @@ function OrganizerKey({ trip, editToken, onUnlocked }) {
   if (!trip.editable) {
     return (
       <p className="muted">
-        Ce voyage a été créé avant l’arrivée de l’édition. Il garde son lien de lecture mais n’a pas de clé organisateur
-        : il reste en lecture seule.
+        Ce voyage a été créé avant l’arrivée de l’édition. Il garde son lien de lecture mais n’a pas de clé
+        d’organisateur : il reste en lecture seule.
       </p>
     );
   }
@@ -67,20 +58,20 @@ function OrganizerKey({ trip, editToken, onUnlocked }) {
     return (
       <>
         <p className="muted">
-          La clé organisateur est conservée <strong>uniquement dans ce navigateur</strong> (stockage local), jamais dans
-          le lien partagé. Elle disparaît si vous videz les données du site ou naviguez en privé, elle n’est pas
-          synchronisée entre appareils, et toute personne qui utilise ce profil de navigateur peut modifier le voyage.
+          C’est elle qui vous permet de modifier le voyage. Elle est gardée{' '}
+          <strong>uniquement dans ce navigateur</strong> : si vous videz ses données, elle disparaît. Copiez-la quelque
+          part de sûr, vous pourrez la recoller ici depuis un autre appareil.
         </p>
         {shown ? (
           <div className="key-box">
-            <label htmlFor="organizer-key">Clé organisateur</label>
+            <label htmlFor="organizer-key">Clé d’organisateur</label>
             <input id="organizer-key" readOnly value={editToken} onFocus={e => e.target.select()} />
             <div className="inline-actions">
               <button
                 type="button"
                 className="btn btn-small btn-ghost"
                 onClick={async () =>
-                  setCopied((await copy(editToken)) ? 'Clé copiée.' : 'Copie impossible : sélectionnez la clé.')
+                  setCopied((await copyText(editToken)) ? 'Clé copiée.' : 'Copie impossible : sélectionnez la clé.')
                 }
               >
                 <Icon name="copy" size={16} /> Copier la clé
@@ -125,10 +116,10 @@ function OrganizerKey({ trip, editToken, onUnlocked }) {
   return (
     <form onSubmit={unlock} className="key-box" noValidate>
       <p className="muted">
-        Vous organisez ce voyage depuis un autre appareil ? Collez la clé organisateur sauvegardée. Elle restera dans ce
-        navigateur.
+        Vous organisez ce voyage depuis un autre appareil ? Collez la clé d’organisateur sauvegardée. Elle restera dans
+        ce navigateur.
       </p>
-      <label htmlFor="paste-key">Clé organisateur</label>
+      <label htmlFor="paste-key">Clé d’organisateur</label>
       <input
         id="paste-key"
         value={candidate}
@@ -191,10 +182,10 @@ function DeleteTrip({ trip, editToken, onDeleted }) {
       <button type="button" className="btn btn-danger" onClick={() => setOpen(true)}>
         <Icon name="trash" size={16} /> Supprimer ce voyage
       </button>
-      <Dialog open={open} onClose={close} eyebrow="Action définitive" title={`Supprimer « ${destination} » ?`}>
+      <Dialog open={open} onClose={close} title={`Supprimer « ${destination} » ?`}>
         <ul className="danger-list">
-          <li>Le programme, le budget et les décisions seront effacés du serveur.</li>
-          <li>Le lien de lecture et la clé organisateur ne fonctionneront plus, pour personne.</li>
+          <li>Le programme, le budget, les décisions et tout l’historique seront effacés du serveur.</li>
+          <li>Le lien de lecture et la clé d’organisateur ne fonctionneront plus, pour personne.</li>
           <li>
             Il n’existe aucune copie de secours : <strong>impossible d’annuler</strong>.
           </li>
@@ -229,141 +220,182 @@ function DeleteTrip({ trip, editToken, onDeleted }) {
   );
 }
 
-export function Carnet({ trip, readToken, editToken, onJournal, onUnlocked, onPrint, onDeleted }) {
+// A link that went too far, or a key that may have been seen: replace it, and the old one stops working.
+function RenewKey({ trip, kind, editToken, onRenewed }) {
+  const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const link = kind === 'read';
+
+  async function renew() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { token } = await api(`/trips/${trip.id}/keys/${kind}`, { method: 'POST', token: editToken });
+      setAsked(false);
+      onRenewed(kind, token);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!asked)
+    return (
+      <button type="button" className="link-button" onClick={() => setAsked(true)}>
+        {link ? 'Changer le lien' : 'Changer la clé'}
+      </button>
+    );
+  return (
+    <div className="renew" role="group" aria-label={link ? 'Changer le lien' : 'Changer la clé'}>
+      <p>
+        {link
+          ? 'L’ancien lien cessera de fonctionner pour tout le monde. Il faudra envoyer le nouveau.'
+          : 'L’ancienne clé cessera de fonctionner, sur vos autres appareils aussi.'}
+      </p>
+      <div className="inline-actions">
+        <button type="button" className="btn btn-small btn-ink" onClick={renew} aria-disabled={busy}>
+          {busy ? 'Changement en cours' : 'Changer maintenant'}
+        </button>
+        <button type="button" className="btn btn-small btn-quiet" onClick={() => setAsked(false)}>
+          Annuler
+        </button>
+      </div>
+      {error && (
+        <p className="field-error" role="alert">
+          <Icon name="alert" size={16} /> {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Decisions({ trip, icon, items, empty }) {
+  if (!items.length) return <p className="muted">{empty}</p>;
+  return (
+    <ul className="decision-list">
+      {items.map(({ day, stop }) => (
+        <li key={stop.id}>
+          <Icon name={icon} size={18} />
+          <span>
+            <strong>{stop.name}</strong>
+            <span className="fine">
+              {CATEGORIES[stop.category]}, {dayDate(trip.preferences.start_date, day.number)}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function origin(trip) {
+  if (trip.generator === 'exemple') return 'Exemple inventé pour la démonstration.';
+  if (trip.generator === 'fake') return 'Trame simple, sans lieu proposé.';
+  return `Proposé par une IA (${trip.generator_model || trip.generator}), à vérifier.`;
+}
+
+export function Carnet({ trip, readToken, editToken, onUnlocked, onRenewed, onPrint, onDeleted }) {
   const [copied, setCopied] = useState('');
   const shareUrl = `${window.location.origin}${window.location.pathname}${tripHash(trip.id, readToken, true)}`;
-  const decisions = trip.itinerary.days.flatMap(day =>
-    day.stops.filter(stop => stop.locked).map(stop => ({ day, stop })),
-  );
-  const reviews = trip.itinerary.days.flatMap(day =>
-    day.stops.filter(stop => stop.needs_review).map(stop => ({ day, stop })),
-  );
+  const pick = test => trip.itinerary.days.flatMap(day => day.stops.filter(test).map(stop => ({ day, stop })));
+  const kept = pick(stop => stop.locked);
+  const doubts = pick(stop => stop.needs_review);
 
   return (
     <div className="carnet">
       <section className="carnet-share" aria-labelledby="share-title">
-        <p className="eyebrow">Pour les amis</p>
-        <h3 id="share-title" className="display-xs">
-          Tout le monde sur la même page.
+        <h3 id="share-title" className="title-big">
+          Tout le groupe sur la même page
         </h3>
         <p>
-          Ce lien donne <strong>uniquement</strong> un accès en lecture : programme, budget et plafond. Il ne contient
-          pas la clé organisateur.
+          Ce lien donne <strong>uniquement</strong> un accès en lecture au programme, au budget et à l’historique. Il ne
+          contient pas la clé d’organisateur.
         </p>
         <label htmlFor="share-link" className="sr-only">
           Lien de lecture seule
         </label>
-        <input id="share-link" readOnly value={shareUrl} onFocus={e => e.target.select()} />
-        <div className="inline-actions">
+        <div className="input-with-button">
+          <input id="share-link" readOnly value={shareUrl} onFocus={e => e.target.select()} />
           <button
             type="button"
             className="btn btn-sun"
             onClick={async () =>
-              setCopied((await copy(shareUrl)) ? 'Lien copié.' : 'Copie impossible : sélectionnez le lien.')
+              setCopied((await copyText(shareUrl)) ? 'Lien copié.' : 'Copie impossible : sélectionnez le lien.')
             }
           >
-            <Icon name="copy" size={16} /> Copier le lien de lecture
+            <Icon name="copy" size={16} /> Copier
           </button>
-          <a
-            className="btn btn-on-dark"
-            href={tripHash(trip.id, readToken, true)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Icon name="eye" size={16} /> Voir comme un ami
-          </a>
         </div>
         <p className="fine" role="status">
           {copied}
         </p>
-        <p className="fine">
-          En local, le lien ne fonctionne que sur cette machine. Le partage à distance demandera un déploiement.
-        </p>
-      </section>
-
-      <section className="carnet-decisions ruled" aria-labelledby="decisions-title">
-        <p className="eyebrow">Résumé</p>
-        <h3 id="decisions-title" className="display-xs">
-          Ce qu’on garde
-        </h3>
-        {decisions.length ? (
-          <ul className="decision-list">
-            {decisions.map(({ day, stop }) => (
-              <li key={`${day.number}-${stop.name}`}>
-                <Icon name="lock" size={16} />
-                <span>
-                  <strong>J{day.number}</strong> · {stop.name}{' '}
-                  <span className="fine">
-                    ({CATEGORIES[stop.category]}, {dayDate(trip.preferences.start_date, day.number)})
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">Aucune décision verrouillée pour l’instant. Utilisez « On garde » dans le programme.</p>
-        )}
-        {reviews.length > 0 && (
-          <>
-            <h4 className="subhead">À revoir</h4>
-            <ul className="decision-list">
-              {reviews.map(({ day, stop }) => (
-                <li key={`r-${day.number}-${stop.name}`}>
-                  <Icon name="alert" size={16} />
-                  <span>
-                    <strong>J{day.number}</strong> · {stop.name} : coûts et trajets associés
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-
-      <section className="carnet-export" aria-labelledby="export-title">
-        <p className="eyebrow">Emporter</p>
-        <h3 id="export-title" className="display-xs">
-          Exporter ou imprimer
-        </h3>
-        <p className="muted">
-          L’export JSON contient le voyage sans aucun secret. L’impression met en page le programme complet et le
-          budget.
-        </p>
         <div className="inline-actions">
-          <button type="button" className="btn btn-ink" onClick={() => downloadJson(trip)}>
-            <Icon name="download" size={16} /> Export JSON
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onPrint}>
-            <Icon name="print" size={16} /> Imprimer le programme
-          </button>
+          <a
+            href={tripHash(trip.id, readToken, true)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="link-button"
+          >
+            Voir comme un ami <Icon name="external" size={14} />
+          </a>
+          {editToken && <RenewKey trip={trip} kind="read" editToken={editToken} onRenewed={onRenewed} />}
         </div>
       </section>
 
-      <section className="carnet-key" aria-labelledby="key-title">
-        <p className="eyebrow">Droits</p>
-        <h3 id="key-title" className="display-xs">
-          Clé organisateur
+      <section aria-labelledby="kept-title">
+        <h3 id="kept-title" className="title">
+          Ce qu’on garde
         </h3>
-        <OrganizerKey trip={trip} editToken={editToken} onUnlocked={onUnlocked} />
+        <Decisions
+          trip={trip}
+          icon="lock"
+          items={kept}
+          empty="Rien n’est encore verrouillé. Utilisez « On garde » dans le programme."
+        />
       </section>
 
-      <section className="carnet-info" aria-labelledby="info-title">
-        <p className="eyebrow">Fiche technique</p>
-        <h3 id="info-title" className="display-xs">
-          Coulisses
+      <section aria-labelledby="doubts-title">
+        <h3 id="doubts-title" className="title">
+          Ce qui reste à revoir
+        </h3>
+        <Decisions trip={trip} icon="alert" items={doubts} empty="Rien à revoir dans le programme." />
+      </section>
+
+      <section aria-labelledby="export-title">
+        <h3 id="export-title" className="title">
+          Emporter le carnet
+        </h3>
+        <p className="muted">Une version papier avec le programme et le budget, ou une copie de vos données.</p>
+        <div className="inline-actions">
+          <button type="button" className="btn btn-ink" onClick={onPrint}>
+            <Icon name="print" size={16} /> Imprimer
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => downloadJson(trip)}>
+            <Icon name="download" size={16} /> Export JSON
+          </button>
+        </div>
+        <p className="fine">Aucune clé ne se trouve dans l’export ni sur le papier.</p>
+      </section>
+
+      <section aria-labelledby="key-title">
+        <h3 id="key-title" className="title">
+          Clé d’organisateur
+        </h3>
+        <OrganizerKey trip={trip} editToken={editToken} onUnlocked={onUnlocked} />
+        {editToken && <RenewKey trip={trip} kind="edit" editToken={editToken} onRenewed={onRenewed} />}
+      </section>
+
+      <section className="carnet-about" aria-labelledby="about-title">
+        <h3 id="about-title" className="title">
+          À savoir
         </h3>
         <dl className="facts">
           <div>
-            <dt>Révision</dt>
-            <dd>n° {trip.revision}</dd>
-          </div>
-          <div>
-            <dt>Générateur</dt>
-            <dd>{trip.generator === 'exemple' ? 'Jeu d’exemple fictif' : `${trip.generator} (simulé)`}</dd>
-          </div>
-          <div>
-            <dt>Lieux</dt>
-            <dd>Non vérifiés, aucune carte</dd>
+            <dt>Programme</dt>
+            <dd>{origin(trip)}</dd>
           </div>
           <div>
             <dt>Votre accès</dt>
@@ -371,23 +403,17 @@ export function Carnet({ trip, readToken, editToken, onJournal, onUnlocked, onPr
           </div>
           <div>
             <dt>Conservation</dt>
-            <dd>Supprimable après {trip.retention_months} mois sans ouverture</dd>
+            <dd>
+              Effaçable après {trip.retention_months} mois sans ouverture.{' '}
+              <a href="#confidentialite">Données et confidentialité</a>
+            </dd>
           </div>
         </dl>
-        <div className="inline-actions">
-          <button type="button" className="btn btn-small btn-ghost" onClick={onJournal}>
-            <Icon name="book" size={16} /> Ouvrir le journal du projet
-          </button>
-          <a className="btn btn-small btn-ghost" href="#confidentialite">
-            Données et confidentialité
-          </a>
-        </div>
       </section>
 
       {editToken && (
         <section className="carnet-danger" aria-labelledby="danger-title">
-          <p className="eyebrow">Zone sensible</p>
-          <h3 id="danger-title" className="display-xs">
+          <h3 id="danger-title" className="title">
             Supprimer le voyage
           </h3>
           <DeleteTrip trip={trip} editToken={editToken} onDeleted={onDeleted} />

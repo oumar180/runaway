@@ -10,7 +10,7 @@ export function BirdMark({ className = '' }) {
       focusable="false"
       fill="none"
       stroke="currentColor"
-      strokeWidth="3.2"
+      strokeWidth="3.6"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -19,22 +19,20 @@ export function BirdMark({ className = '' }) {
   );
 }
 
-export function Header() {
+export function Header({ page }) {
   return (
     <header className="site-header">
       <a href="#" className="logo" aria-label="Runaway, accueil">
-        run<em>away</em>
+        runaway
         <BirdMark />
       </a>
       <nav aria-label="Navigation principale" className="site-nav">
-        <a href="#nouveau" className="nav-link">
-          Nouveau voyage
-        </a>
+        {page !== 'new' && (
+          <a href="#nouveau" className="btn btn-small btn-ink">
+            Nouveau voyage
+          </a>
+        )}
       </nav>
-      <p className="demo-chip" title="Programmes simulés par FakeLLM, aucun prix ni lieu vérifié">
-        <span className="dot" aria-hidden="true" />
-        <span className="demo-long">Mode </span>démo
-      </p>
     </header>
   );
 }
@@ -43,20 +41,20 @@ export function Footer({ onJournal }) {
   return (
     <footer className="site-footer">
       <div className="footer-inner">
-        <p className="footer-logo">
-          run<em>away</em>
+        <p className="logo footer-logo">
+          runaway
           <BirdMark />
         </p>
         <p className="footer-text">
-          Prototype étudiant de préparation de voyages entre amis. Programmes générés par un simulateur, illustrations
-          SVG originales : aucun lieu, horaire ni tarif n’est vérifié.
+          Projet étudiant pour préparer un voyage entre amis. Runaway ne vend rien, ne réserve rien et n’affiche aucun
+          prix trouvé sur internet : tous les montants viennent du groupe.
         </p>
         <div className="footer-actions">
-          <a className="btn btn-on-dark" href="#confidentialite">
+          <a className="footer-link" href="#confidentialite">
             Confidentialité
           </a>
-          <button type="button" className="btn btn-on-dark" onClick={onJournal}>
-            <Icon name="book" /> Journal du projet
+          <button type="button" className="footer-link" onClick={onJournal}>
+            <Icon name="book" size={16} /> Journal du projet
           </button>
         </div>
       </div>

@@ -22,6 +22,25 @@ export const MOMENTS = [
   ['soir', 'Soir'],
 ];
 
+export const MOMENT_LABELS = Object.fromEntries(MOMENTS);
+
+export const TRAVEL_MODES = {
+  a_pied: 'À pied',
+  velo: 'À vélo',
+  transports: 'En transports',
+  train: 'En train',
+  voiture: 'En voiture',
+  autre: 'Autrement',
+};
+
+export const UNITS = { stay: 'pour le séjour', night: 'par nuit', day: 'par jour' };
+
+export const PLACE_STATES = {
+  supposed: { label: 'Supposé', hint: 'Un nom, sans position vérifiée' },
+  located: { label: 'Localisé', hint: 'Une position trouvée, à confirmer' },
+  confirmed: { label: 'Confirmé', hint: 'Une position validée par le groupe' },
+};
+
 const euroFormats = {
   0: new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }),
   2: new Intl.NumberFormat('fr-FR', {
@@ -88,4 +107,34 @@ export function dayCount(start, end) {
 
 export function plural(count, word, many = `${word}s`) {
   return `${count} ${count > 1 ? many : word}`;
+}
+
+export function duration(minutes) {
+  if (minutes == null) return '';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${rest} min`;
+  return rest ? `${hours} h ${String(rest).padStart(2, '0')}` : `${hours} h`;
+}
+
+const momentFormat = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export function dateTime(iso) {
+  // SQLite returns UTC dates without saying so.
+  const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(date.getTime()) ? '' : momentFormat.format(date);
+}
+
+// Both ways of writing the dates of a trip share this: « 14 au 16 mai 2027 ».
+export function shortRange(start, end) {
+  if (!start || !end) return '';
+  if (start === end) return fullFormat.format(utcDate(start));
+  if (start.slice(0, 7) === end.slice(0, 7))
+    return `${utcDate(start).getUTCDate()} au ${fullFormat.format(utcDate(end))}`;
+  return `${shortFormat.format(utcDate(start))} au ${fullFormat.format(utcDate(end))}`;
 }

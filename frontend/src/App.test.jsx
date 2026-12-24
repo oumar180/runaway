@@ -33,7 +33,7 @@ describe('no page is blank', () => {
   it('renders the home page', () => {
     open('');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Un départ ensemble');
-    expect(screen.getByRole('link', { name: /Préparer notre voyage/ })).toHaveAttribute('href', '#nouveau');
+    expect(screen.getByRole('link', { name: 'Nouveau voyage' })).toHaveAttribute('href', '#nouveau');
   });
 
   it('renders the form', () => {
@@ -47,10 +47,26 @@ describe('no page is blank', () => {
     expect(screen.getByRole('link', { name: 'Confidentialité' })).toHaveAttribute('href', '#confidentialite');
   });
 
-  it('renders a trip with its three tabs', async () => {
+  it('carries the sentence of the home page into the form', async () => {
+    const user = userEvent.setup();
+    open('');
+    await user.type(screen.getByLabelText('Destination'), 'Lisbonne');
+    await user.selectOptions(screen.getByLabelText('Nombre de voyageurs'), '6');
+    await user.click(screen.getByRole('button', { name: /Choisir les dates/ }));
+    expect(await screen.findByLabelText(/Destination/)).toHaveValue('Lisbonne');
+    expect(screen.getByLabelText('Voyageurs')).toHaveValue(6);
+    expect(screen.getByLabelText(/Plafond par personne/)).toHaveValue('400');
+  });
+
+  it('renders a trip with its four tabs', async () => {
     open(`#trip=${ID}&key=${READ}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Normandie' })).toBeInTheDocument();
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['01Programme', '02Budget', '03Carnet']);
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+      'Programme',
+      'Budget',
+      'Historique',
+      'Carnet',
+    ]);
   });
 
   it('explains a link without key instead of showing nothing', () => {

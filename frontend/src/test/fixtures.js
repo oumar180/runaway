@@ -9,7 +9,7 @@ export const LABELS = {
 };
 
 export function line(key, low = 1000, central = 2000, high = 3000, shared = false) {
-  return { key, label: LABELS[key], low, central, high, shared };
+  return { key, label: LABELS[key], low, central, high, shared, unit: 'stay', needs_review: false };
 }
 
 export function scenario(overrides = {}) {
@@ -19,6 +19,14 @@ export function scenario(overrides = {}) {
     complete: true,
     within_budget: true,
     missing_items: [],
+    to_review_items: [],
+    exceeded: false,
+    margin_cents: 111,
+    group_margin_cents: 222,
+    remaining_cents: 3333,
+    group_remaining_cents: 4444,
+    ceiling_ratio: 0.5,
+    posts: Object.values(LABELS).map(label => ({ label, cents: 4321, group_cents: 8765 })),
     ...overrides,
   };
 }
@@ -49,6 +57,7 @@ export function makeTrip(overrides = {}) {
           title: 'Jour 1',
           stops: [
             {
+              id: 'port',
               name: 'Port',
               city: 'Honfleur',
               description: 'Balade',
@@ -56,6 +65,8 @@ export function makeTrip(overrides = {}) {
               moment: 'matin',
               locked: false,
               needs_review: false,
+              place: null,
+              travel: null,
             },
           ],
         },
@@ -67,6 +78,8 @@ export function makeTrip(overrides = {}) {
       ceiling_cents: 45000,
       group_ceiling_cents: 135000,
       margin_percent: 8,
+      days: 2,
+      nights: 1,
       scenarios: { low: scenario(), central: scenario(), high: scenario() },
     },
     ...overrides,

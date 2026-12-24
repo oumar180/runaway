@@ -25,12 +25,13 @@ export default function App() {
   }, [route]);
 
   function pickInspiration(idea) {
-    setDraft({
-      departure: idea.departure,
-      destination: idea.destination,
-      style: idea.style,
-      travelers: idea.travelers,
-    });
+    const { departure, destination, style, travelers, budget } = idea;
+    // Only what the idea really says: the form keeps its own starting values for the rest.
+    setDraft(
+      Object.fromEntries(
+        Object.entries({ departure, destination, style, travelers, budget }).filter(([, value]) => value != null),
+      ),
+    );
     go('#nouveau');
   }
 
@@ -44,7 +45,7 @@ export default function App() {
       <button type="button" className="skip-link" onClick={() => main.current?.focus()}>
         Aller au contenu
       </button>
-      <Header />
+      <Header page={route.page} />
       <main id="contenu" ref={main} tabIndex={-1}>
         <ErrorBoundary key={route.page + (route.id || '')}>
           {route.page === 'home' && (
@@ -52,12 +53,7 @@ export default function App() {
           )}
           {route.page === 'new' && <TripForm key={JSON.stringify(draft)} draft={draft} />}
           {route.page === 'trip' && (
-            <TripView
-              key={`${route.id}-${route.readerView}`}
-              route={route}
-              onJournal={() => setJournalOpen(true)}
-              onDeleted={onDeleted}
-            />
+            <TripView key={`${route.id}-${route.readerView}`} route={route} onDeleted={onDeleted} />
           )}
           {route.page === 'privacy' && <Privacy />}
         </ErrorBoundary>

@@ -31,6 +31,24 @@ function parseValidation(detail) {
 // Same origin through the Vite proxy by default; VITE_API_URL points to a separate API once deployed.
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
+// What this server really does (simulated programme or real model). null when it cannot say.
+export async function serverConfig() {
+  try {
+    return await api('/config');
+  } catch {
+    return null;
+  }
+}
+
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function api(path, { method = 'GET', token, body } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';

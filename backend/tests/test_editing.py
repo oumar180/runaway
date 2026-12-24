@@ -135,8 +135,7 @@ def test_example_is_an_independent_fictional_copy(client):
     assert first["id"] != second["id"]
     data = read(client, first)
     assert data["is_example"] is True and len(data["itinerary"]["days"]) == 3
-    assert all(stop["description"].startswith("Exemple fictif")
-               for day in data["itinerary"]["days"] for stop in day["stops"])
+    assert data["generator"] == "exemple" and data["itinerary"]["title"].startswith("Exemple fictif")
     assert data["budget"]["scenarios"]["high"]["within_budget"] is None
     client.patch(stop_path(first, 2, 0), headers=auth(first["edit_token"]),
                  json={"expected_revision": 1, "name": "Copie modifiée"})

@@ -1,0 +1,48 @@
+.print-sheet {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body {
+    background: none;
+    font-size: 11pt;
+  }
+  #root {
+    display: block;
+    min-height: 0;
+  }
+  .site-header,
+  .site-footer,
+  .skip-link,
+  .cover,
+  .tabs,
+  .tab-panels,
+  .toast-zone,
+  .band,
+  .dialog {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block;
+  }
+  .print-sheet h1 {
+    font: 700 30pt / 1.1 var(--font-display);
+  }
+  .print-sheet h2 {
+    margin-top: 14pt;
+    font: 700 15pt / 1.2 var(--font-display);
+  }
+  .print-sheet li {
+    margin-top: 6pt;
+    break-inside: avoid;
+  }
+  .print-day h2 {
+    break-after: avoid;
+  }
+  .print-brand,
+  .print-note {
+    color: var(--muted);
+  }
+}

@@ -7,7 +7,6 @@ export const INSPIRATIONS = [
     destination: 'Pyrénées ariégeoises',
     travelers: 4,
     note: 'Sentiers, refuges, ciel étoilé',
-    tilt: -3,
   },
   {
     id: 'lisbonne',
@@ -16,7 +15,6 @@ export const INSPIRATIONS = [
     destination: 'Lisbonne',
     travelers: 3,
     note: 'Ruelles, musées, belvédères',
-    tilt: 2,
   },
   {
     id: 'bretagne',
@@ -25,7 +23,6 @@ export const INSPIRATIONS = [
     destination: 'Côte de granit rose',
     travelers: 5,
     note: 'Sentier côtier, baignades fraîches',
-    tilt: -1.5,
   },
   {
     id: 'cevennes',
@@ -34,6 +31,5 @@ export const INSPIRATIONS = [
     destination: 'Cévennes',
     travelers: 4,
     note: 'Villages, rivières, marchés',
-    tilt: 3,
   },
 ];

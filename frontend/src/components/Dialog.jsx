@@ -39,8 +39,10 @@ export function Dialog({ open, onClose, title, eyebrow, children, wide = false }
         <div className="dialog-body">
           <div className="dialog-head">
             <div>
-              {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-              <h2 id={titleId}>{title}</h2>
+              {eyebrow && <p className="dialog-context">{eyebrow}</p>}
+              <h2 id={titleId} className="title">
+                {title}
+              </h2>
             </div>
             <button type="button" className="icon-button" onClick={onClose} aria-label="Fermer">
               <Icon name="close" />

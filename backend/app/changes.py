@@ -170,7 +170,7 @@ def change_trip(before: dict, itinerary_data: dict, lines: list[dict] | None, af
 def change_label(before: dict, after: dict, changed: list[str]) -> str:
     days = (day_count(before), day_count(after))
     if days[0] != days[1]:
-        return f"Durée du voyage : {days[0]} jour{'s' * (days[0] > 1)} vers {days[1]}"
+        return f"Durée du voyage : de {days[0]} à {days[1]} jour{'s' * (days[1] > 1)}"
     return "Voyage modifié : " + ", ".join(FIELD_LABELS[key].lower() for key in changed)
 
 

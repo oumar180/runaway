@@ -1,32 +1,122 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
-import { DEPARTURES, STYLES, dateRange } from '../lib/format.js';
+import { DEPARTURES, STYLES, plural, shortRange } from '../lib/format.js';
 import { go, tripHash } from '../lib/route.js';
 import { forgetTrip, listTrips, rememberTrip } from '../lib/storage.js';
 import { INSPIRATIONS } from '../data/inspirations.js';
 import { Icon } from './Icon.jsx';
 import { Landscape } from './Landscape.jsx';
 
-const CHAPTERS = [
-  [
-    '01',
-    'Programme',
-    'Des journées racontées du matin au soir. On modifie, on compare avant d’appliquer, et « on garde » ce qui est décidé.',
-    'chapter-sun',
-  ],
-  [
-    '02',
-    'Budget',
-    'Trois scénarios, cinq postes. Un champ vide reste inconnu : impossible de conclure tant qu’il manque un poste.',
-    'chapter-rose',
-  ],
-  [
-    '03',
-    'Carnet',
-    'Un lien de lecture pour les amis, l’export, l’impression et le résumé de ce qui est verrouillé.',
-    'chapter-sage',
-  ],
+// The brief as one sentence: the first thing to do is also the best explanation of the project.
+function Sentence({ onStart }) {
+  const [draft, setDraft] = useState({ departure: 'paris', destination: '', travelers: '4', budget: '400' });
+  const set = key => event => setDraft({ ...draft, [key]: event.target.value });
+  return (
+    <form
+      className="sentence"
+      onSubmit={event => {
+        event.preventDefault();
+        onStart(draft);
+      }}
+    >
+      <p>
+        On part de{' '}
+        <select aria-label="Ville de départ" value={draft.departure} onChange={set('departure')}>
+          {Object.entries(DEPARTURES).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>{' '}
+        vers{' '}
+        <input
+          aria-label="Destination"
+          className="sentence-destination"
+          value={draft.destination}
+          onChange={set('destination')}
+          placeholder="une destination"
+          maxLength={100}
+          autoComplete="off"
+        />
+        , à{' '}
+        <select aria-label="Nombre de voyageurs" value={draft.travelers} onChange={set('travelers')}>
+          {Array.from({ length: 8 }, (_, i) => (
+            <option key={i + 1}>{i + 1}</option>
+          ))}
+        </select>
+        , avec{' '}
+        <span className="sentence-amount">
+          <input
+            aria-label="Plafond par personne, en euros"
+            inputMode="numeric"
+            value={draft.budget}
+            onChange={set('budget')}
+            maxLength={5}
+          />
+          €
+        </span>{' '}
+        maximum chacun.
+      </p>
+      <button type="submit" className="btn btn-primary">
+        Choisir les dates <Icon name="arrow" />
+      </button>
+    </form>
+  );
+}
+
+const GESTURES = [
+  {
+    key: 'keep',
+    icon: 'lock',
+    title: 'On garde',
+    text: 'Une décision prise se verrouille. Personne ne la change par erreur, même en raccourcissant le voyage.',
+  },
+  {
+    key: 'change',
+    icon: 'edit',
+    title: 'On change',
+    text: 'Chaque modification se compare avant d’être appliquée. Et si le groupe regrette, on revient en arrière.',
+  },
+  {
+    key: 'implies',
+    icon: 'route',
+    title: 'Ça implique',
+    text: 'Une nuit de plus ? Vous voyez aussitôt ce que devient le budget, et quels montants sont à revoir.',
+  },
 ];
+
+function GestureDemo({ kind }) {
+  const [on, setOn] = useState(false);
+  if (kind === 'keep')
+    return (
+      <button type="button" className="demo demo-keep" aria-pressed={on} onClick={() => setOn(!on)}>
+        <span>
+          <strong>Dîner au logement</strong>
+          <small>Vendredi soir</small>
+        </span>
+        <span className={`keep ${on ? 'keep-on' : ''}`}>
+          <Icon name={on ? 'lock' : 'unlock'} size={16} /> {on ? 'Gardé' : 'On garde'}
+        </span>
+      </button>
+    );
+  if (kind === 'change')
+    return (
+      <div className="demo demo-change">
+        <s>Musée le matin</s>
+        <strong>Marché le matin</strong>
+      </div>
+    );
+  return (
+    <ul className="demo demo-implies">
+      <li>
+        <Icon name="check" size={16} /> Repas, par jour : recalculés
+      </li>
+      <li className="is-doubt">
+        <Icon name="alert" size={16} /> Logement, pour le séjour : à revoir
+      </li>
+    </ul>
+  );
+}
 
 export function Home({ onInspiration, flash = '', onFlashDone }) {
   const [recent, setRecent] = useState(listTrips);
@@ -74,125 +164,110 @@ export function Home({ onInspiration, flash = '', onFlashDone }) {
               <Icon name="check" /> <span>{notice}</span>
             </p>
           )}
-          <p className="eyebrow">Carnet d’escapades entre amis · départ de Paris ou Toulouse</p>
-          <h1 id="hero-title" className="display">
+          <h1 id="hero-title" className="display hero-title">
             Des envies en vrac.
             <br />
-            <em>Un départ ensemble.</em>
+            Un départ ensemble.
           </h1>
-          <p className="lead">
-            Posez les contraintes du groupe, racontez chaque journée et gardez un budget honnête, qui montre aussi ce
-            qu’on ne sait pas encore.
-          </p>
-          <div className="hero-actions">
-            <a className="btn btn-primary" href="#nouveau">
-              Préparer notre voyage <Icon name="arrow" />
-            </a>
-            <button type="button" className="btn btn-ghost" onClick={openExample} aria-disabled={busy} aria-busy={busy}>
-              {busy ? 'Ouverture de l’exemple…' : 'Explorer un exemple'}
+          <Sentence onStart={onInspiration} />
+          <p className="hero-example">
+            Envie de voir avant ?{' '}
+            <button type="button" className="link-button" onClick={openExample} aria-disabled={busy} aria-busy={busy}>
+              {busy ? 'Ouverture de l’exemple' : 'Explorer un exemple'}
             </button>
-          </div>
+          </p>
           {error && (
             <p className="notice notice-danger" role="alert">
               <Icon name="alert" /> {error}
             </p>
           )}
-          <p className="demo-note">
-            <Icon name="info" /> Mode démonstration : programmes simulés, aucun prix ni lieu vérifié. L’exemple est une
-            copie fictive, modifiable sans toucher à vos voyages.
-          </p>
-          <p className="annotation hero-annotation" aria-hidden="true">
-            3 amis, 1 plafond, 0 tableur ↘
-          </p>
         </div>
-        <Landscape variant="equilibre" className="hero-landscape" />
+        <Landscape variant="equilibre" className="hero-landscape" wide />
       </section>
 
-      <section className="postcards" aria-labelledby="ideas-title">
-        <div className="section-head">
-          <p className="eyebrow">Des idées pour démarrer</p>
-          <h2 id="ideas-title" className="display-sm">
-            Choisissez une carte, on préremplit le brief.
+      {recent.length > 0 && (
+        <section className="recent page-section" aria-labelledby="recent-title">
+          <h2 id="recent-title" className="title" tabIndex={-1}>
+            Vos voyages
           </h2>
-          <p className="muted">Rien n’est réservé ni vérifié : ce sont des points de départ à discuter.</p>
+          <ul className="trip-list">
+            {recent.map(trip => (
+              <li key={trip.id} className="trip-row">
+                <a href={tripHash(trip.id, trip.readToken)} className="trip-link">
+                  <strong>{trip.destination || 'Voyage sans titre'}</strong>
+                  <span>
+                    {[shortRange(trip.start, trip.end), trip.editToken ? 'vous organisez' : 'lecture seule']
+                      .filter(Boolean)
+                      .join(', ')}
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-small btn-quiet"
+                  onClick={() => forget(trip.id)}
+                  aria-label={`Oublier ${trip.destination || 'ce voyage'} sur ce navigateur`}
+                >
+                  Oublier
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="fine">
+            Cette liste est gardée seulement dans ce navigateur, avec la clé d’organisateur de vos voyages.
+          </p>
+        </section>
+      )}
+
+      <section className="page-section" aria-labelledby="gestures-title">
+        <h2 id="gestures-title" className="title-big">
+          Un voyage de groupe se décide en trois gestes
+        </h2>
+        <div className="gestures">
+          {GESTURES.map(({ key, icon, title, text }) => (
+            <article key={key} className="gesture">
+              <GestureDemo kind={key} />
+              <h3 className="title">
+                <Icon name={icon} size={20} /> {title}
+              </h3>
+              <p>{text}</p>
+            </article>
+          ))}
         </div>
-        <ul className="postcard-row">
+      </section>
+
+      <section className="honesty" aria-labelledby="honesty-title">
+        <div className="honesty-inner">
+          <h2 id="honesty-title" className="title-big">
+            Un prix inconnu n’est pas un prix nul
+          </h2>
+          <p>
+            Tant qu’il manque un montant, Runaway ne dira jamais que vous êtes dans le budget. Il vous dit ce qu’il
+            manque. Même règle pour les lieux : la carte montre ce qui est vérifié, et ce qui n’est encore qu’une idée.
+          </p>
+        </div>
+      </section>
+
+      <section className="page-section" aria-labelledby="ideas-title">
+        <h2 id="ideas-title" className="title-big">
+          Par où commencer
+        </h2>
+        <ul className="idea-grid">
           {INSPIRATIONS.map(idea => (
-            <li key={idea.id} style={{ '--tilt': `${idea.tilt}deg` }}>
-              <button type="button" className="postcard" onClick={() => onInspiration(idea)}>
-                <span className={`postcard-art sky-${idea.style}`}>
+            <li key={idea.id}>
+              <button type="button" className="idea" onClick={() => onInspiration(idea)}>
+                <span className={`idea-art sky-${idea.style}`}>
                   <Landscape variant={idea.style} />
                 </span>
-                <span className="postcard-label">{STYLES[idea.style].label}</span>
-                <span className="postcard-title">{idea.destination}</span>
-                <span className="postcard-meta">
-                  {idea.note} · depuis {DEPARTURES[idea.departure]}
+                <strong>{idea.destination}</strong>
+                <span>
+                  {idea.note}. Depuis {DEPARTURES[idea.departure]}, à {plural(idea.travelers, 'personne')}.
                 </span>
-                <span className="postcard-cta">
-                  Préremplir <Icon name="arrow" size={16} />
-                </span>
+                <span className="sr-only">Ambiance : {STYLES[idea.style].label}</span>
               </button>
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="chapters" aria-label="Les trois chapitres d’un voyage">
-        {CHAPTERS.map(([number, title, text, tone]) => (
-          <article key={number} className={`chapter-card ${tone}`}>
-            <span className="chapter-number" aria-hidden="true">
-              {number}
-            </span>
-            <h2 className="display-sm">{title}</h2>
-            <p>{text}</p>
-          </article>
-        ))}
-      </section>
-
-      <section className="recent" aria-labelledby="recent-title">
-        <div className="section-head">
-          <p className="eyebrow">Sur ce navigateur</p>
-          <h2 id="recent-title" className="display-sm" tabIndex={-1}>
-            Vos voyages récents
-          </h2>
-          <p className="muted">
-            Mémorisés uniquement dans ce navigateur, avec la clé organisateur quand vous l’avez créé ici.
-          </p>
-        </div>
-        {recent.length === 0 ? (
-          <p className="empty">
-            Aucun voyage pour l’instant. Préparez le premier, ou ouvrez l’exemple pour voir à quoi ressemble un carnet
-            rempli.
-          </p>
-        ) : (
-          <ul className="ticket-list">
-            {recent.map(trip => (
-              <li key={trip.id} className="ticket">
-                <div className="ticket-main">
-                  <p className="ticket-title">{trip.destination || 'Voyage sans titre'}</p>
-                  <p className="ticket-meta">{dateRange(trip.start, trip.end) || 'Dates à charger'}</p>
-                  <p className="tags">
-                    <span className="tag">{trip.editToken ? 'Organisateur' : 'Lecture seule'}</span>
-                    {trip.example && <span className="tag tag-example">Exemple fictif</span>}
-                  </p>
-                </div>
-                <div className="ticket-stub">
-                  <a className="btn btn-small btn-primary" href={tripHash(trip.id, trip.readToken)}>
-                    Ouvrir
-                  </a>
-                  <button
-                    type="button"
-                    className="btn btn-small btn-quiet"
-                    onClick={() => forget(trip.id)}
-                    aria-label={`Oublier ${trip.destination || 'ce voyage'} sur ce navigateur`}
-                  >
-                    Oublier
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <p className="fine">Ce sont des points de départ à discuter : rien n’est réservé, chiffré ni vérifié.</p>
       </section>
     </>
   );

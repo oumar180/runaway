@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../lib/api.js';
-import { DEPARTURES, STYLES, dateRange, dayCount, euros, plural } from '../lib/format.js';
+import { api, copyText } from '../lib/api.js';
+import { DEPARTURES, dayCount, euros, plural, shortRange } from '../lib/format.js';
+import { tripHash } from '../lib/route.js';
 import { getTrip, rememberTrip } from '../lib/storage.js';
 import { AMBIENCE_LABELS, Ambience, ambienceFor, useAmbiencePaused } from './Ambience.jsx';
 import { Budget } from './Budget.jsx';
 import { Carnet } from './Carnet.jsx';
+import { EditTripDialog } from './EditTripDialog.jsx';
+import { History } from './History.jsx';
 import { Icon } from './Icon.jsx';
 import { Landscape } from './Landscape.jsx';
 import { PrintSheet } from './PrintSheet.jsx';
 import { Programme } from './Programme.jsx';
+import { knownAmount, verdictOf } from './Verdict.jsx';
 
 const TABS = [
   ['programme', 'Programme'],
   ['budget', 'Budget'],
+  ['historique', 'Historique'],
   ['carnet', 'Carnet'],
 ];
 const MISSING_KEY = 'Ce lien est incomplet : la clé de lecture manque.';
@@ -37,69 +42,77 @@ async function fetchTrip(route) {
   }
 }
 
-function Cover({ trip, canEdit, mood, paused, onTogglePause }) {
+function Cover({ trip, canEdit, onEdit, onShare }) {
   const p = trip.preferences;
-  const days = dayCount(p.start_date, p.end_date);
+  const mood = ambienceFor(p);
+  const [paused, setPaused] = useAmbiencePaused();
   return (
-    <section className="cover" aria-labelledby="trip-title">
+    <section className={`cover sky-${p.style}`} aria-labelledby="trip-title" data-paused={paused || undefined}>
       <div className="cover-text">
-        <p className="eyebrow">Carnet de voyage · {STYLES[p.style]?.label}</p>
         <h1 id="trip-title" className="display cover-title">
           {p.destination}
         </h1>
-        <ul className="cover-tickets">
-          <li>
-            <span>Dates</span>
-            {dateRange(p.start_date, p.end_date)}
-          </li>
-          <li>
-            <span>Durée</span>
-            {plural(days, 'jour')}
-          </li>
-          <li>
-            <span>Groupe</span>
-            {plural(p.travelers, 'voyageur')} · départ {DEPARTURES[p.departure]}
-          </li>
-          <li>
-            <span>Plafond</span>
-            {euros(p.budget_cents)} / personne
-          </li>
-        </ul>
-        <p className="tags">
-          {trip.is_example && <span className="tag tag-example">Exemple fictif</span>}
-          <span className="tag">{canEdit ? 'Vous organisez' : 'Lecture seule'}</span>
-          <span className="tag tag-quiet">Révision n° {trip.revision}</span>
+        <p className="cover-facts">
+          {shortRange(p.start_date, p.end_date)}
+          <span>{plural(dayCount(p.start_date, p.end_date), 'jour')}</span>
+          <span>
+            {plural(p.travelers, 'voyageur')} depuis {DEPARTURES[p.departure]}
+          </span>
         </p>
-        <button type="button" className="ambience-toggle" onClick={onTogglePause}>
-          <span className={`ambience-dot ambience-dot-${mood}`} aria-hidden="true" />
-          {paused ? 'Relancer' : 'Mettre en pause'} l’ambiance « {AMBIENCE_LABELS[mood].toLowerCase()} »
-        </button>
-      </div>
-      <figure className="cover-art">
-        <div className={`cover-frame sky-${p.style}`}>
-          <Landscape variant={p.style} />
+        <div className="cover-actions">
+          {canEdit ? (
+            <>
+              <button type="button" className="btn btn-ink" onClick={onEdit}>
+                <Icon name="edit" size={16} /> Modifier le voyage
+              </button>
+              <button type="button" className="btn btn-paper" onClick={onShare}>
+                <Icon name="share" size={16} /> Partager
+              </button>
+            </>
+          ) : (
+            <p className="cover-reader">
+              <Icon name="eye" size={16} /> Lecture seule
+            </p>
+          )}
         </div>
-        <figcaption className="annotation">illustration originale, pas une photo du lieu</figcaption>
-        {trip.is_example && (
-          <p className="stamp" aria-hidden="true">
-            Exemple
-            <br />
-            fictif
-          </p>
-        )}
-      </figure>
+      </div>
+      <Landscape variant={p.style} className="cover-landscape" wide />
+      <Ambience mood={mood} />
+      <button
+        type="button"
+        className="ambience-toggle"
+        onClick={() => setPaused(value => !value)}
+        aria-label={`${paused ? 'Relancer' : 'Mettre en pause'} l’animation « ${AMBIENCE_LABELS[mood].toLowerCase()} »`}
+      >
+        <Icon name={paused ? 'play' : 'pause'} size={16} />
+      </button>
     </section>
   );
 }
 
-export function TripView({ route, onJournal, onDeleted }) {
+// The state of the budget follows everywhere: every decision has a price, or an unknown one.
+function BudgetPill({ budget, onOpen }) {
+  const { central } = budget.scenarios;
+  const { tone, icon, text } = verdictOf(central);
+  return (
+    <button type="button" className={`budget-pill status-${tone}`} onClick={onOpen}>
+      <Icon name={icon} size={18} />
+      <span>
+        <strong>{knownAmount(central)}</strong> sur {euros(budget.ceiling_cents)}
+      </span>
+      <span className="sr-only">par personne, scénario central. {text}. Ouvrir le budget</span>
+    </button>
+  );
+}
+
+export function TripView({ route, onDeleted }) {
   const [tokens, setTokens] = useState(() => resolveTokens(route));
   const [trip, setTrip] = useState(null);
   const [error, setError] = useState(null);
   const [conflict, setConflict] = useState(false);
   const [tab, setTab] = useState('programme');
-  const [message, setMessage] = useState('');
-  const [ambiencePaused, setAmbiencePaused] = useAmbiencePaused();
+  const [editing, setEditing] = useState(false);
+  const [toast, setToast] = useState(null);
   const tabRefs = useRef({});
 
   // State is only updated once the request has answered (in the promise callback).
@@ -110,7 +123,7 @@ export function TripView({ route, onJournal, onDeleted }) {
       setTokens(current);
       setError(
         failure.status === 404
-          ? 'Voyage introuvable : le lien est peut-être incomplet, la clé incorrecte, ou le voyage a été supprimé.'
+          ? 'Voyage introuvable : le lien est peut-être incomplet ou remplacé, ou le voyage a été supprimé.'
           : failure.message,
       );
       return;
@@ -119,14 +132,7 @@ export function TripView({ route, onJournal, onDeleted }) {
     setTrip(result);
     setError(null);
     setConflict(false);
-    rememberTrip({
-      id: result.id,
-      readToken: current.readToken,
-      destination: result.preferences.destination,
-      start: result.preferences.start_date,
-      end: result.preferences.end_date,
-      example: result.is_example,
-    });
+    remember(result, { readToken: current.readToken });
   }, []);
 
   const load = useCallback(() => fetchTrip(route).then(show), [route, show]);
@@ -143,24 +149,33 @@ export function TripView({ route, onJournal, onDeleted }) {
     fetchTrip(route).then(show);
   }, [route, show]);
 
-  const announce = useCallback(text => setMessage(text), []);
+  const announce = useCallback((message, { undo } = {}) => setToast({ message, undo }), []);
   useEffect(() => {
-    if (!message) return undefined;
-    const timer = setTimeout(() => setMessage(''), 4500);
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), toast.undo ? 9000 : 4500);
     return () => clearTimeout(timer);
-  }, [message]);
+  }, [toast]);
   const canEdit = !!(trip && trip.role === 'organizer' && tokens.editToken);
+
+  // Reading beside the trip itself: history, preview, place search.
+  const tripId = trip?.id;
+  const token = canEdit ? tokens.editToken : tokens.readToken;
+  const ask = useCallback(
+    (path, method = 'GET', body) => api(`/trips/${tripId}${path}`, { method, token, body }),
+    [tripId, token],
+  );
 
   const mutate = useCallback(
     async (path, method, body) => {
+      const revision = { expected_revision: trip.revision };
       try {
-        const updated = await api(`/trips/${trip.id}${path}`, {
-          method,
-          token: tokens.editToken,
-          body: { ...body, expected_revision: trip.revision },
-        });
+        const updated = await api(
+          `/trips/${trip.id}${path}${method === 'DELETE' ? `?${new URLSearchParams(revision)}` : ''}`,
+          { method, token: tokens.editToken, body: method === 'DELETE' ? undefined : { ...body, ...revision } },
+        );
         setTrip(updated);
         setConflict(false);
+        if (path === '/preferences' || path.endsWith('/restore')) remember(updated);
         return updated;
       } catch (e) {
         if (e.code === 'revision_conflict') setConflict(true);
@@ -170,22 +185,48 @@ export function TripView({ route, onJournal, onDeleted }) {
     [trip, tokens.editToken],
   );
 
+  async function undo() {
+    try {
+      await mutate(`/versions/${toast.undo}/restore`, 'POST', {});
+      setToast({ message: 'C’est annulé.' });
+    } catch (e) {
+      setToast({ message: e.message });
+    }
+  }
+
+  async function share() {
+    const url = `${window.location.origin}${window.location.pathname}${tripHash(trip.id, tokens.readToken, true)}`;
+    if (await copyText(url)) announce('Lien de lecture copié : envoyez-le au groupe.');
+    else openTab('carnet');
+  }
+
+  function openTab(key) {
+    setTab(key);
+    tabRefs.current[key]?.focus();
+  }
+
   function onTabKey(event, index) {
     const offset = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!offset) return;
     event.preventDefault();
-    const next = TABS[(index + offset + TABS.length) % TABS.length][0];
-    setTab(next);
-    tabRefs.current[next]?.focus();
+    openTab(TABS[(index + offset + TABS.length) % TABS.length][0]);
+  }
+
+  function onRenewed(kind, value) {
+    const field = kind === 'read' ? 'readToken' : 'editToken';
+    rememberTrip({ id: trip.id, [field]: value });
+    setTokens(current => ({ ...current, [field]: value }));
+    // The address holds the read key: the dead one is replaced there too, without a trace in the history.
+    if (kind === 'read') window.location.replace(tripHash(trip.id, value));
+    announce(kind === 'read' ? 'Nouveau lien prêt : l’ancien ne marche plus.' : 'Nouvelle clé enregistrée ici.');
   }
 
   const shownError = error || (!tokens.editToken && !tokens.readToken ? MISSING_KEY : null);
   if (shownError) {
     return (
       <section className="state-page">
-        <p className="eyebrow">Carnet introuvable</p>
-        <h1 className="display-sm">{shownError}</h1>
-        <p className="muted">Vérifiez le lien complet reçu, ou revenez à l’accueil pour ouvrir un voyage récent.</p>
+        <h1 className="title-big">{shownError}</h1>
+        <p className="muted">Vérifiez le lien complet reçu, ou revenez à l’accueil pour ouvrir un de vos voyages.</p>
         <div className="inline-actions">
           <button type="button" className="btn btn-ghost" onClick={load}>
             <Icon name="refresh" /> Réessayer
@@ -200,33 +241,16 @@ export function TripView({ route, onJournal, onDeleted }) {
   if (!trip) {
     return (
       <section className="state-page" aria-busy="true">
-        <p className="eyebrow">Ouverture du carnet…</p>
+        <p className="muted">Ouverture du carnet</p>
         <div className="skeleton" />
       </section>
     );
   }
 
-  const mood = ambienceFor(trip.preferences);
-
+  const panel = { trip, canEdit, mutate, ask, announce };
   return (
     <>
-      <Ambience mood={mood} paused={ambiencePaused} />
-      <Cover
-        trip={trip}
-        canEdit={canEdit}
-        mood={mood}
-        paused={ambiencePaused}
-        onTogglePause={() => setAmbiencePaused(value => !value)}
-      />
-      {trip.is_example && (
-        <p className="notice notice-info band">
-          <Icon name="info" />{' '}
-          <span>
-            <strong>Exemple fictif.</strong> Activités et montants illustratifs : aucune disponibilité, réservation ni
-            tarif n’est réel ou vérifié. Cette copie vous appartient, vos modifications n’affectent aucun autre voyage.
-          </span>
-        </p>
-      )}
+      <Cover trip={trip} canEdit={canEdit} onEdit={() => setEditing(true)} onShare={share} />
       {conflict && (
         <div className="notice notice-danger band" role="alert">
           <Icon name="alert" />{' '}
@@ -237,50 +261,63 @@ export function TripView({ route, onJournal, onDeleted }) {
         </div>
       )}
 
-      <nav className="tabs" aria-label="Sections du carnet">
-        <div className="tabs-inner" role="tablist">
-          {TABS.map(([key, label], index) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              id={`tab-${key}`}
-              aria-controls={`panel-${key}`}
-              aria-selected={tab === key}
-              tabIndex={tab === key ? 0 : -1}
-              ref={node => {
-                tabRefs.current[key] = node;
-              }}
-              onClick={() => setTab(key)}
-              onKeyDown={event => onTabKey(event, index)}
-              className="tab"
-            >
-              <span className="tab-number" aria-hidden="true">
-                0{index + 1}
-              </span>
-              {label}
-            </button>
-          ))}
+      <div className="tabs">
+        <div className="tabs-inner">
+          <div className="tab-list" role="tablist" aria-label="Sections du carnet">
+            {TABS.map(([key, label], index) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                id={`tab-${key}`}
+                aria-controls={`panel-${key}`}
+                aria-selected={tab === key}
+                tabIndex={tab === key ? 0 : -1}
+                ref={node => {
+                  tabRefs.current[key] = node;
+                }}
+                onClick={() => setTab(key)}
+                onKeyDown={event => onTabKey(event, index)}
+                className="tab"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <BudgetPill budget={trip.budget} onOpen={() => openTab('budget')} />
         </div>
-      </nav>
+      </div>
 
-      <p className="sr-only" role="status" aria-live="polite">
-        {message}
-      </p>
-      {message && (
-        <p className="toast" aria-hidden="true">
-          <Icon name="check" size={16} /> {message}
-        </p>
-      )}
+      <div className="toast-zone" role="status">
+        {toast && (
+          <p className="toast">
+            {toast.message}
+            {toast.undo && canEdit && (
+              <button type="button" className="toast-undo" onClick={undo}>
+                Annuler
+              </button>
+            )}
+          </p>
+        )}
+      </div>
 
       <div className="tab-panels">
+        {trip.is_example && (
+          <p className="example-note">
+            <strong>Exemple inventé.</strong> Cette copie est à vous : modifiez tout, rien n’est réservé ni vérifié.
+          </p>
+        )}
         <section id="panel-programme" role="tabpanel" aria-labelledby="tab-programme" hidden={tab !== 'programme'}>
           <h2 className="sr-only">Programme</h2>
-          <Programme trip={trip} canEdit={canEdit} mutate={mutate} announce={announce} />
+          <Programme {...panel} />
         </section>
         <section id="panel-budget" role="tabpanel" aria-labelledby="tab-budget" hidden={tab !== 'budget'}>
           <h2 className="sr-only">Budget</h2>
-          <Budget trip={trip} canEdit={canEdit} mutate={mutate} announce={announce} />
+          <Budget {...panel} />
+        </section>
+        <section id="panel-historique" role="tabpanel" aria-labelledby="tab-historique" hidden={tab !== 'historique'}>
+          <h2 className="sr-only">Historique</h2>
+          {tab === 'historique' && <History {...panel} />}
         </section>
         <section id="panel-carnet" role="tabpanel" aria-labelledby="tab-carnet" hidden={tab !== 'carnet'}>
           <h2 className="sr-only">Carnet</h2>
@@ -288,14 +325,26 @@ export function TripView({ route, onJournal, onDeleted }) {
             trip={trip}
             readToken={tokens.readToken}
             editToken={canEdit ? tokens.editToken : null}
-            onJournal={onJournal}
             onUnlocked={load}
+            onRenewed={onRenewed}
             onPrint={() => window.print()}
             onDeleted={onDeleted}
           />
         </section>
       </div>
+      {canEdit && <EditTripDialog open={editing} onClose={() => setEditing(false)} {...panel} />}
       <PrintSheet trip={trip} />
     </>
   );
+}
+
+function remember(trip, keys = {}) {
+  rememberTrip({
+    id: trip.id,
+    ...keys,
+    destination: trip.preferences.destination,
+    start: trip.preferences.start_date,
+    end: trip.preferences.end_date,
+    example: trip.is_example,
+  });
 }

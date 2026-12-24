@@ -1,49 +1,65 @@
-/* Runaway design tokens. Palette and rules documented in docs/DIRECTION_ARTISTIQUE.md. */
+/* Runaway design tokens. Palette and rules documented in docs/DIRECTION_ARTISTIQUE.md.
+   Every colour of the interface is here: no other stylesheet writes a colour by hand. */
 :root {
-  /* Brand palette */
-  --cream: #fff6e8;
-  --cream-deep: #f6e9d3;
-  --paper: #fffbf4;
+  /* Surfaces */
+  --white: #ffffff;
+  --fog: #f3f6f4;
+  --fog-deep: #e6ece8;
   --ink: #18392f;
+  --ink-deep: #0f2a22;
   --ink-soft: #3e5a50;
+  --muted: #52665d;
+  --line: #d7dfda;
+  --line-strong: #7f928a;
+
+  /* Colours of the landscapes */
+  --cream: #fff6e8;
   --cobalt: #3155e7;
   --cobalt-deep: #2240b8;
   --cobalt-soft: #aebbf6;
+  --cobalt-pale: #ecf0fe;
   --coral: #ef725b;
-  --coral-ink: #b2432f;
   --sun: #f4cb54;
-  --sun-soft: #f8e2a6; /* large yellow surfaces: the full yellow stays for small accents */
+  --sun-deep: #eebf37;
+  --sun-soft: #f8e2a6;
   --rose: #efcbdd;
   --sage: #c6d7be;
   --sky: #dce3fb;
-  --peach: #f9d6ca;
 
-  /* Decorative day surfaces: never used to signal success or failure. */
-  --day-sun: var(--sun-soft);
-  --day-rose: #efcbdd;
-  --day-sage: #c6d7be;
-  --day-sky: #dce3fb;
-  --day-peach: #f9d6ca;
+  /* One colour per day, on the cap of its kilometre stone and on the map. */
+  --tone-1: #ef725b;
+  --tone-2: #f4cb54;
+  --tone-3: #8fc19a;
+  --tone-4: #8ea2f5;
+  --tone-5: #e8a3c6;
 
   /* Status colours: always paired with an icon and a text label. */
   --ok-ink: #17543a;
   --ok-bg: #e1f0e5;
+  --ok-line: #2f8f64;
   --danger-ink: #9a1b12;
-  --danger-bg: #fce3e0;
+  --danger-deep: #7a140d;
+  --danger-bg: #fdeae7;
   --unknown-ink: #4a3f8f;
   --unknown-bg: #ece9fb;
+  --unknown-line: #9d92dc;
   --warn-ink: #6b4500;
   --warn-bg: #fff3d1;
 
-  --muted: #4f6159;
-  --line: rgba(24, 57, 47, 0.16);
-  --line-strong: rgba(24, 57, 47, 0.38);
+  --shade: rgba(15, 42, 34, 0.5);
+  --shadow-soft: 0 1px 2px rgba(15, 42, 34, 0.06), 0 8px 24px -12px rgba(15, 42, 34, 0.22);
+  --shadow-high: 0 24px 60px -20px rgba(15, 42, 34, 0.45);
   --focus: var(--cobalt);
 
   /* Type */
-  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  --font-ui: 'Instrument Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
-  --font-hand: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  --font-display: 'Barlow Semi Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  --font-ui: 'Instrument Sans Variable', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.1875rem;
+  --title: 1.5rem;
+  --title-big: clamp(1.9rem, 1.4rem + 2vw, 2.75rem);
+  --display: clamp(2.75rem, 1.6rem + 5.2vw, 6rem);
 
   /* Spacing scale (4px base) */
   --s-1: 4px;
@@ -56,10 +72,8 @@
   --s-8: 64px;
   --s-9: 96px;
   --gutter: clamp(16px, 4vw, 48px);
-  --page: 1240px;
+  --page: 1200px;
 
   --radius-s: 6px;
-  --radius-m: 14px;
-  --radius-l: 28px;
-  --shadow-paper: 0 1px 0 rgba(24, 57, 47, 0.08), 0 18px 40px -24px rgba(24, 57, 47, 0.45);
+  --radius-m: 12px;
 }

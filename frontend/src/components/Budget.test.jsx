@@ -6,6 +6,10 @@ import { Budget } from './Budget.jsx';
 
 const plain = text => text.replace(/\s/g, ' ');
 const INCOMPLETE = scenario({
+  posts: [
+    { label: 'Transport', cents: null, group_cents: null },
+    { label: 'Hébergement', cents: 5000, group_cents: 15000 },
+  ],
   known_total_cents: 5000,
   group_known_total_cents: 15000,
   complete: false,
@@ -28,7 +32,7 @@ function card(name) {
 }
 
 function row(name, region) {
-  const label = region.getByText(name);
+  const label = region.getAllByText(name, { selector: 'dt' }).at(-1);
   return plain(label.parentElement.querySelector('dd').textContent);
 }
 
@@ -36,8 +40,9 @@ describe('amounts come from the server', () => {
   it('displays the server totals, unrelated to the entered lines', () => {
     renderBudget();
     const central = card('Scénario central');
-    expect(row('Sous-total connu', central)).toBe('123,45 €');
-    expect(row('Total complet', central)).toBe('123,45 €');
+    expect(row('Total', central)).toBe('123,45 €');
+    expect(central.queryByText('Déjà connu')).toBeNull();
+    expect(plain(central.getByText(/^Reste/).textContent)).toBe('Reste 33,33 € sous le plafond.');
     expect(plain(screen.getByText(/^450/).textContent)).toBe('450 €');
   });
 
@@ -46,7 +51,7 @@ describe('amounts come from the server', () => {
     renderBudget();
     await user.click(screen.getByRole('radio', { name: 'Pour le groupe' }));
     // 98765 is not 12345 multiplied by 3 travelers: only the server value can show this.
-    expect(row('Sous-total connu', card('Scénario central'))).toBe('987,65 €');
+    expect(row('Total', card('Scénario central'))).toBe('987,65 €');
     expect(plain(screen.getByText(/^1\s350/).textContent)).toBe('1 350 €');
   });
 
@@ -55,7 +60,7 @@ describe('amounts come from the server', () => {
     renderBudget();
     await user.clear(screen.getByLabelText('Transport, scénario central, en euros'));
     await user.type(screen.getByLabelText('Transport, scénario central, en euros'), '900');
-    expect(row('Sous-total connu', card('Scénario central'))).toBe('123,45 €');
+    expect(row('Total', card('Scénario central'))).toBe('123,45 €');
     expect(screen.getByText(/pas encore enregistrés/)).toBeInTheDocument();
   });
 
@@ -70,6 +75,8 @@ describe('amounts come from the server', () => {
     expect(body.lines.find(item => item.key === 'repas')).toEqual({
       key: 'repas',
       shared: false,
+      unit: 'stay',
+      needs_review: false,
       low: 1000,
       central: 2000,
       high: null,
@@ -81,7 +88,7 @@ describe('amounts come from the server', () => {
     const { rerender } = renderBudget();
     const updated = tripWith(scenario({ known_total_cents: 777 }));
     rerender(<Budget trip={updated} canEdit mutate={vi.fn()} announce={vi.fn()} />);
-    expect(row('Sous-total connu', card('Scénario central'))).toBe('7,77 €');
+    expect(row('Total', card('Scénario central'))).toBe('7,77 €');
   });
 });
 
@@ -89,8 +96,8 @@ describe('an incomplete budget never looks complete', () => {
   it('shows the subtotal as a subtotal and the total as unknown', () => {
     renderBudget(tripWith(INCOMPLETE));
     const central = card('Scénario central');
-    expect(row('Sous-total connu', central)).toBe('50 €');
-    expect(row('Total complet', central)).toBe('Inconnu');
+    expect(row('Déjà connu', central)).toBe('50 €');
+    expect(row('Total', central)).toBe('Inconnu');
     expect(central.getByText(/Manque : Repas, Transport/)).toBeInTheDocument();
   });
 
@@ -107,8 +114,8 @@ describe('an incomplete budget never looks complete', () => {
     renderBudget(tripWith(INCOMPLETE));
     await user.click(screen.getByRole('radio', { name: 'Pour le groupe' }));
     const central = card('Scénario central');
-    expect(row('Sous-total connu', central)).toBe('150 €');
-    expect(row('Total complet', central)).toBe('Inconnu');
+    expect(row('Déjà connu', central)).toBe('150 €');
+    expect(row('Total', central)).toBe('Inconnu');
   });
 
   it('never says within budget for an incomplete scenario, even if told so', () => {
@@ -123,7 +130,55 @@ describe('an incomplete budget never looks complete', () => {
   });
 });
 
+describe('an amount to review', () => {
+  function doubtful() {
+    const trip = tripWith(scenario({ within_budget: null, to_review_items: ['Hébergement'] }));
+    trip.budget_lines[1] = { ...trip.budget_lines[1], needs_review: true };
+    return trip;
+  }
+
+  it('gives no verdict, even on a complete budget', () => {
+    renderBudget(doubtful());
+    expect(card('Scénario central').getByText(/1 montant à revoir/)).toBeInTheDocument();
+    expect(card('Scénario central').queryByText(/Dans le plafond/)).toBeNull();
+  });
+
+  it('is confirmed as it is, or by typing it again', async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn().mockResolvedValue({});
+    renderBudget(doubtful(), { mutate });
+    await user.click(screen.getByRole('button', { name: 'Il est toujours bon' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le budget' }));
+    const sent = mutate.mock.calls[0][2].lines.find(item => item.key === 'hebergement');
+    expect(sent).toMatchObject({ needs_review: false, central: 2000 });
+  });
+
+  it('keeps its flag while another line is edited', async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn().mockResolvedValue({});
+    renderBudget(doubtful(), { mutate });
+    await user.selectOptions(screen.getByLabelText(/^Repas : montant pour le séjour/), 'day');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le budget' }));
+    const { lines } = mutate.mock.calls[0][2];
+    expect(lines.find(item => item.key === 'hebergement').needs_review).toBe(true);
+    expect(lines.find(item => item.key === 'repas').unit).toBe('day');
+  });
+});
+
 describe('unknown is not zero', () => {
+  it('shows no amount at all for an empty budget', () => {
+    const posts = [{ label: 'Repas', cents: null, group_cents: null }];
+    renderBudget(tripWith({ ...INCOMPLETE, known_total_cents: 0, posts }));
+    const central = card('Scénario central');
+    expect(central.queryByText(/0\s€/)).toBeNull();
+    expect(row('Total', central)).toBe('Inconnu');
+  });
+
+  it('says it is over as soon as the known posts are enough to know', () => {
+    renderBudget(tripWith({ ...INCOMPLETE, exceeded: true }));
+    expect(card('Scénario central').getByText(/Au-dessus du plafond/)).toBeInTheDocument();
+  });
+
   function readOnlyWith(central) {
     const trip = makeTrip();
     trip.budget_lines[2] = { ...trip.budget_lines[2], central };

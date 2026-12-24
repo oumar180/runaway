@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 
-// Decorative motion layer over the trip pages: waves, leaves, snow or sun depending on the trip's mood.
-// It covers most of the page as a translucent veil, never catches clicks and is hidden from assistive technology.
+// Decorative motion inside the cover of a trip, depending on its mood. It never leaves the cover:
+// the programme and the figures stay on a plain background. Hidden from assistive technology.
 
 export const AMBIENCE_LABELS = { vagues: 'Vagues', feuilles: 'Feuilles', neige: 'Neige', soleil: 'Soleil' };
 
@@ -53,9 +52,9 @@ function particles(count) {
   }));
 }
 
-const LEAVES = particles(26);
-const FLAKES = particles(70);
-const SPARKS = particles(16);
+const LEAVES = particles(12);
+const FLAKES = particles(36);
+const SPARKS = particles(9);
 
 function Leaf() {
   return (
@@ -78,7 +77,7 @@ function Particles({ items, kind, render }) {
             '--size': p.size,
             '--duration': `${(kind === 'leaves' ? 13 : 10) + p.duration * 12}s`,
             '--delay': `${-p.delay * 24}s`,
-            '--drift': `${p.drift * 30}vw`,
+            '--drift': `${p.drift * 160}px`,
           }}
         >
           <span className="particle-inner">{render(i)}</span>
@@ -88,80 +87,24 @@ function Particles({ items, kind, render }) {
   );
 }
 
-// A periodic path twice the viewport wide: sliding it by half loops seamlessly.
-function wavePath(height, amplitude, wavelength, periods) {
-  const half = wavelength / 2;
-  let d = `M0 ${amplitude} q${half / 2} ${-amplitude} ${half} 0 t${half} 0`;
-  for (let i = 1; i < periods; i += 1) d += ` t${half} 0 t${half} 0`;
-  return `${d} V${height} H0Z`;
-}
+const SPARK = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z" />
+  </svg>
+);
 
-function Waves() {
-  const layers = [
-    ['back', 50, 720],
-    ['mid', 36, 480],
-    ['front', 26, 360],
-  ];
+// « vagues » has no particle: the sea of the landscape moves by itself.
+const LAYERS = {
+  feuilles: [LEAVES, 'leaves', () => <Leaf />],
+  neige: [FLAKES, 'snow', () => <i className="flake-dot" />],
+  soleil: [SPARKS, 'sparks', () => SPARK],
+};
+
+export function Ambience({ mood }) {
+  const layer = LAYERS[mood];
   return (
-    <div className="ambience-waves">
-      {layers.map(([name, amplitude, wavelength]) => (
-        <div key={name} className={`wave-layer wave-${name}`}>
-          <svg className="wave" viewBox="0 0 2880 600" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <path d={wavePath(600, amplitude, wavelength, 2880 / wavelength)} />
-          </svg>
-        </div>
-      ))}
+    <div className={`ambience ambience-${mood}`} aria-hidden="true">
+      {layer && <Particles items={layer[0]} kind={layer[1]} render={layer[2]} />}
     </div>
-  );
-}
-
-function Sun() {
-  return (
-    <>
-      <svg className="ambience-sun" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
-        <g className="sun-rays">
-          {Array.from({ length: 16 }, (_, i) => (
-            <path key={i} d="M200 18 L200 70" transform={`rotate(${i * 22.5} 200 200)`} />
-          ))}
-        </g>
-        <circle cx="200" cy="200" r="150" className="sun-halo" />
-        <circle cx="200" cy="200" r="104" className="sun-core" />
-      </svg>
-      <Particles
-        items={SPARKS}
-        kind="sparks"
-        render={() => (
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z" />
-          </svg>
-        )}
-      />
-    </>
-  );
-}
-
-export function Ambience({ mood, paused }) {
-  return createPortal(
-    <div className={`ambience ambience-${mood}`} data-paused={paused || undefined} aria-hidden="true">
-      {mood === 'vagues' && <Waves />}
-      {mood === 'feuilles' && <Particles items={LEAVES} kind="leaves" render={() => <Leaf />} />}
-      {mood === 'neige' && (
-        <Particles
-          items={FLAKES}
-          kind="snow"
-          render={i =>
-            i % 4 ? (
-              <i className="flake-dot" />
-            ) : (
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
-              </svg>
-            )
-          }
-        />
-      )}
-      {mood === 'soleil' && <Sun />}
-    </div>,
-    document.body,
   );
 }

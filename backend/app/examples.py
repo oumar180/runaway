@@ -1,12 +1,11 @@
 """Fictional demonstration trip, kept apart from the normal generation path.
 
-Every activity and amount is illustrative: nothing was checked, booked or priced.
+Every activity and amount is illustrative: nothing was checked, booked or priced. The trip is
+flagged is_example, and the interface, the export and the printed sheet all say so.
 Each request creates an independent copy with fresh secrets.
 """
 
 from datetime import date
-
-NOTE = "Exemple fictif."
 
 # Real towns, so that the map has something true to show. The activities themselves are invented.
 TOWNS = {"Biarritz": (43.4832, -1.5586), "Bayonne": (43.4929, -1.4748)}
@@ -26,11 +25,11 @@ PREFERENCES = {
 
 def _stop(moment, category, name, city, description, **flags):
     return {"moment": moment, "category": category, "name": name, "city": city,
-            "description": f"{NOTE} {description}", "locked": False, "needs_review": False, **flags}
+            "description": description, "locked": False, "needs_review": False, **flags}
 
 
 ITINERARY = {
-    "title": "Exemple fictif · Trois jours sur la côte basque",
+    "title": "Exemple fictif, trois jours sur la côte basque",
     "days": [
         {"number": 1, "title": "Arrivée et premier bain de mer", "stops": [
             _stop("matin", "trajet", "Train depuis Paris", "Paris → Biarritz",
