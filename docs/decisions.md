@@ -41,3 +41,45 @@ Le cloud de développement ne dispose pas initialement de Docker ni de serveur P
 ## 7. Portée de cette tranche
 
 Pas de carte, de génération réelle, de cache, d’extraction de texte, de votes, de réservation ni de collaboration en temps réel. Les modifications sont réservées à l’organisateur. Aucun fichier de conversation privé n’est inclus dans le dépôt.
+
+## 8. Un seul domaine en production
+
+Caddy sert le site et l’API derrière la même adresse. Pas de CORS à régler, un seul certificat, et l’adresse réelle du visiteur arrive à l’API par une seule porte. `CORS_ORIGINS` reste disponible, vide par défaut, et `*` est refusé au démarrage.
+
+## 9. Des versions entières plutôt que des différences
+
+Chaque écriture enregistre l’état complet du voyage (`trip_versions`) dans la même transaction que la modification. Un voyage pèse quelques kilo-octets : les différences auraient coûté plus de code que d’octets. Revenir en arrière écrit une **nouvelle** version, donc ce retour s’annule aussi. Les 60 dernières sont gardées. Un voyage d’avant la migration `0004` reçoit une version de départ à sa première modification.
+
+## 10. « Ça implique » est calculé, pas écrit
+
+`POST /preview` applique le changement en mémoire et renvoie les conséquences. `PUT /preferences` refait le même calcul avant d’écrire : l’aperçu et le résultat ne peuvent pas diverger. Les règles sont dans `changes.py`, sans base ni réseau.
+
+- Raccourcir retire les dernières journées. Si l’une contient une activité gardée, le changement est refusé et l’interface dit laquelle.
+- Un montant « par nuit » ou « par jour » suit la durée. Un montant « pour le séjour » est marqué à revoir, comme le transport si l’on change de ville ou de dates.
+- Tant qu’un montant est à revoir, le verdict reste « impossible de conclure ».
+
+## 11. L’IA propose, le serveur contrôle
+
+Le modèle reçoit la destination, les dates, le nombre de voyageurs et l’ambiance. Jamais le plafond, le budget ni les notes : il ne pourrait qu’inventer des prix. La réponse suit un schéma imposé, puis `check_programme` refuse tout prix et tout horaire. Une seule correction est demandée, ensuite c’est un échec annoncé.
+
+Le coût est **réservé avant l’appel** dans la base, puis ajusté : deux demandes simultanées ne peuvent pas dépasser le budget du jour. Après un échec, l’interface propose la trame simple. Elle ne la substitue jamais en silence.
+
+## 12. Trois états pour un lieu
+
+**Supposé** : personne n’a rien vérifié. **Localisé** : OpenStreetMap a répondu. **Confirmé** : quelqu’un du groupe a regardé. L’interface envoie le numéro du résultat choisi, pas des coordonnées : on ne peut pas faire passer un point quelconque pour un résultat de recherche. Renommer une activité lui retire sa position.
+
+Les [règles d’usage de Nominatim](https://operations.osmfoundation.org/policies/nominatim/) limitent à une requête par seconde, demandent un nom d’application, l’attribution, et interdisent la recherche pendant la frappe. D’où un bouton « Chercher », une file commune à tout le site, et des réponses gardées en base. `GEOCODER=off` coupe tout.
+
+## 13. Une carte sans fond de carte
+
+Leaflet et des tuiles auraient envoyé l’adresse IP de chaque visiteur à un tiers et donné un air de certitude à des positions supposées. Le plan est un SVG calculé dans le navigateur : les lieux situés sont à l’échelle, avec le nord en haut et une barre de distance. Les lieux supposés sont placés entre eux, en pointillé. Chaque lieu situé garde un lien vers OpenStreetMap et Google Maps, ouvert seulement si l’on clique.
+
+## 14. Rien ne part vers un autre site
+
+Polices, illustrations et icônes sont servies par le projet. La politique de contenu bloque tout domaine extérieur. Les tests du navigateur tournent sous cette même politique, lue dans `deploy/Caddyfile`, et échouent si une page contacte quelqu’un d’autre.
+
+## 15. Ce qui n’a pas été fait, volontairement
+
+- **Une dépense partagée par une partie du groupe.** Le modèle à cinq postes reste lisible. Un tel partage demanderait des noms de voyageurs, donc des données personnelles.
+- **Des comptes.** Deux clés suffisent à un groupe d’amis. Elles se renouvellent depuis cette version.
+- **Le temps réel.** Une écriture en retard est refusée et la saisie est conservée. C’est assez pour une personne qui organise.

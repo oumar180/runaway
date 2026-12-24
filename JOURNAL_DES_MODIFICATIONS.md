@@ -2,6 +2,58 @@
 
 Chaque entrée indique ce qui a changé, pourquoi, les fichiers concernés, comment l’essayer, ce qui a **réellement** été vérifié, et les limites qui restent.
 
+## 24 décembre 2026 : L’application terminée, jusqu’avant la mise en ligne
+
+Branche `refonte` du fork `oumar180/runaway`, partie de `main` (`ff5feb0`). Rien n’est déployé. Rien n’a été envoyé au dépôt d’origine.
+
+### Ce qui est gardé
+
+Les trois gestes, « inconnu n’est pas zéro », « rien n’est inventé », le calcul du budget au seul endroit `budget.py`, les deux clés sans compte, les écritures par révision, la palette, les quatre paysages, l’oiseau du logo, les statuts toujours écrits en toutes lettres, la pile de production et ses contrôles.
+
+### Changements
+
+- **Tout le voyage se modifie.** Dates, voyageurs, plafond, destination, titre des journées. On ajoute, déplace et retire une activité, on indique le moment et le trajet pour y aller.
+- **« Ça implique ».** Avant d’appliquer, le serveur calcule le budget d’après, les journées ajoutées ou perdues, et les montants à revoir. Raccourcir un voyage ne peut pas emporter une activité gardée.
+- **Budget par nuit et par jour.** Un logement par nuit et des repas par jour suivent la durée du séjour. Les autres montants sont marqués « à revoir », et le verdict attend.
+- **Historique.** Chaque modification laisse une version. On compare, on revient, on annule.
+- **Lieux et carte.** Trois états : supposé, localisé, confirmé. La recherche passe par le serveur, à la demande, une fois par seconde au plus, et les réponses sont gardées.
+- **Vraie IA en option.** OpenRouter, réponse au format imposé, une seule correction, prix et horaires refusés, budget quotidien. En cas d’échec, la saisie est conservée et la trame simple est proposée, jamais imposée.
+- **Clés renouvelables**, si un lien a fuité.
+- **Nouveau design.** Fond blanc, la couleur portée par les paysages, une borne kilométrique par jour. Détail dans `docs/DIRECTION_ARTISTIQUE.md`.
+- **Vie privée.** Les polices sont servies par le projet : plus aucune requête vers Google. Une politique de contenu bloque tout site extérieur.
+- **Démarrage en une commande** : `docker compose -f compose.local.yaml up --build`, ou `./demarrer.sh`.
+- **Production** : purge chaque jour, documentation de l’API fermée, corps de requête limité, `httpx` dans l’image (l’API en a besoin désormais).
+
+Fichiers : `backend/app/` (nouveaux : `changes.py`, `places.py`, `spending.py`), migration `0004`, `frontend/src/`, `frontend/e2e/`, `compose.local.yaml`, `demarrer.sh`, `compose.prod.yaml`, `deploy/`, `.github/`, tous les documents.
+
+### Défauts trouvés en testant, et corrigés
+
+- **Le tout premier déploiement aurait été annoncé en échec.** `deploy.sh` interrogeait le site avant que Caddy ait son certificat. Il réessaie maintenant pendant trente secondes.
+- L’image de l’API retirait `httpx` avec les outils de test : l’API n’aurait plus démarré.
+- Un budget vide affichait « 0 € connus ». Il affiche « Rien de chiffré ».
+- Un test de purge dépendait du fuseau horaire de PostgreSQL.
+- Les boutons J1, J2, J3 avaient un nom lu différent du nom affiché, ce qui gêne la commande vocale.
+
+### Pour essayer
+
+`docker compose -f compose.local.yaml up --build`, puis http://localhost:8088. Cliquer sur « Explorer un exemple », puis « Modifier le voyage », ajouter une nuit, et lire « Ce que ça implique ».
+
+### Tests réellement exécutés
+
+- **147 tests pytest** sur SQLite, puis sur PostgreSQL 16 réglé en UTC et en Europe/Paris. Seize défauts introduits exprès dans le code : quinze détectés, et le seizième a maintenant son test.
+- **114 tests Vitest**, ESLint et Prettier sans remarque.
+- **10 tests dans Chrome**, sur le site construit et la vraie API, sous la même politique de contenu qu’en production : création, les trois gestes, historique, lieu, lecture par un ami, deux onglets, suppression, clavier. **axe : 0 défaut** sur 13 états de l’interface à 360, 768 et 1440 pixels, sans débordement.
+- **Pile de production** lancée sur une machine Docker avec `DOMAIN=localhost` : `deploy.sh`, tous les contrôles de `test-stack.sh`, sauvegarde et restauration avec empreinte identique, historique compris.
+- **Montée depuis la version d’origine puis retour arrière**, entre deux versions réellement différentes : le voyage créé avant est relu et modifiable après, et il est intact après le retour.
+- `demarrer.sh` et `compose.local.yaml` depuis une copie neuve du dépôt.
+
+### Limites
+
+- Les images officielles n’étaient pas accessibles sur la machine de test : la pile a tourné sur des images de remplacement (Ubuntu 24.04, Caddy 2.6, PostgreSQL 16). La CI utilise les vraies.
+- **Aucun vrai appel** à OpenRouter ni à OpenStreetMap : les deux sont testés avec des réponses simulées.
+- Pas de vrai serveur, de vrai certificat, ni de tâche `cron`.
+- Pas de lecteur d’écran réel, pas de Safari, pas de Firefox, pas de téléphone réel.
+
 ## 11 novembre 2026 : Préparation du déploiement (sans déployer)
 
 Branche `t5-preparation`, partie de `t4-tests`. Rien n’a été déployé, aucun serveur n’a été touché.

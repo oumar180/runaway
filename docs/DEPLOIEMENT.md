@@ -1,6 +1,6 @@
 # Déployer Runaway sur un VPS
 
-Rien n’est déployé à ce jour. Ce document décrit la marche à suivre quand tu décideras de le faire. Les fichiers ont été testés sur un runner GitHub Actions (voir [Ce qui a été testé](#ce-qui-a-été-testé)), jamais sur un vrai VPS.
+Rien n’est déployé à ce jour. Ce document décrit la marche à suivre quand tu décideras de le faire. Les fichiers ont été testés à blanc avec Docker (voir [Ce qui a été testé](#ce-qui-a-été-testé)), jamais sur un vrai VPS.
 
 ## Architecture
 
@@ -13,6 +13,8 @@ Internet
 proxy (Caddy, HTTPS automatique, 172.30.0.10)
    ├── /api/*  →  api:8000 (FastAPI, utilisateur non privilégié)  →  db:5432 (PostgreSQL 17)
    └── le reste →  web:8080 (site compilé, nginx non privilégié)
+
+purge (même image que l’API, une fois par jour)  →  db:5432
 ```
 
 Seul le proxy publie des ports. La base est sur un réseau interne sans accès à l’extérieur.
@@ -21,15 +23,15 @@ Seul le proxy publie des ports. La base est sur un réseau interne sans accès �
 
 ## Ce qu’il reste à décider de ton côté
 
-| Sujet                                  | Pourquoi c’est bloquant                                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Nom de domaine**                     | Caddy en a besoin pour obtenir le certificat HTTPS.                                                                       |
-| **Responsable des données et contact** | La page de confidentialité n’en indique pas. À ajouter dans `frontend/src/components/Privacy.jsx` avant la mise en ligne. |
-| **Texte « pas encore en ligne »**      | Cette phrase de la page de confidentialité devient fausse le jour du déploiement.                                         |
-| **Hébergeur du VPS**                   | Il aura accès à la machine et à ses propres journaux réseau : à mentionner sur la page de confidentialité.                |
-| **Copie des sauvegardes hors du VPS**  | Une sauvegarde stockée sur la seule machine qu’elle protège disparaît avec elle.                                          |
-| **Durée de conservation**              | 12 mois par défaut (`RETENTION_MONTHS`).                                                                                  |
-| **Purge automatique**                  | La page de confidentialité dit qu’elle est manuelle. Si tu l’automatises, mets le texte à jour.                           |
+| Sujet                                  | Pourquoi c’est bloquant                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Nom de domaine**                     | Caddy en a besoin pour obtenir le certificat HTTPS.                                                                                  |
+| **Responsable des données et contact** | La page de confidentialité n’en indique pas. À ajouter dans `frontend/src/components/Privacy.jsx` avant la mise en ligne.            |
+| **Hébergeur du VPS**                   | Il aura accès à la machine et à ses propres journaux réseau : à mentionner sur la page de confidentialité.                           |
+| **Copie des sauvegardes hors du VPS**  | Une sauvegarde stockée sur la seule machine qu’elle protège disparaît avec elle.                                                     |
+| **Durée de conservation**              | 12 mois par défaut (`RETENTION_MONTHS`).                                                                                             |
+| **IA ou trame simple**                 | Sans clé OpenRouter, chaque voyage commence par une trame à remplir. Avec une clé, pose aussi un plafond de dépense chez OpenRouter. |
+| **Contact pour OpenStreetMap**         | Leurs règles demandent de pouvoir te joindre : `GEOCODER_USER_AGENT`. Sinon, `GEOCODER=off`.                                         |
 
 ## Marche à suivre
 
@@ -54,7 +56,7 @@ Crée un enregistrement DNS `A` (et `AAAA` si le serveur a une IPv6) vers le ser
 ```bash
 sudo mkdir -p /opt/runaway /var/backups/runaway
 sudo chown "$USER" /opt/runaway /var/backups/runaway
-git clone https://github.com/Fanel-B/runaway.git /opt/runaway
+git clone https://github.com/oumar180/runaway.git /opt/runaway
 cd /opt/runaway
 cp deploy/env.prod.example .env.prod
 chmod 600 .env.prod
@@ -64,17 +66,22 @@ nano .env.prod
 
 ### 4. Variables de `.env.prod`
 
-| Variable                       | Obligatoire | Rôle                                                    |
-| ------------------------------ | ----------- | ------------------------------------------------------- |
-| `DOMAIN`                       | oui         | Domaine public                                          |
-| `ACME_EMAIL`                   | oui         | Contact pour les certificats                            |
-| `POSTGRES_USER`, `POSTGRES_DB` | oui         | Compte et base                                          |
-| `POSTGRES_PASSWORD`            | oui         | En hexadécimal : il est placé dans une URL de connexion |
-| `RATE_LIMIT_CREATIONS_PER_IP`  | non (10)    | Créations par visiteur et par fenêtre                   |
-| `RATE_LIMIT_CREATIONS_GLOBAL`  | non (200)   | Créations au total par fenêtre                          |
-| `RATE_LIMIT_WINDOW_SECONDS`    | non (3600)  | Durée de la fenêtre                                     |
-| `RETENTION_MONTHS`             | non (12)    | Durée de conservation                                   |
-| `LOG_LEVEL`                    | non (INFO)  | Niveau des logs                                         |
+| Variable                                                 | Obligatoire       | Rôle                                                    |
+| -------------------------------------------------------- | ----------------- | ------------------------------------------------------- |
+| `DOMAIN`                                                 | oui               | Domaine public                                          |
+| `ACME_EMAIL`                                             | oui               | Contact pour les certificats                            |
+| `POSTGRES_USER`, `POSTGRES_DB`                           | oui               | Compte et base                                          |
+| `POSTGRES_PASSWORD`                                      | oui               | En hexadécimal : il est placé dans une URL de connexion |
+| `RATE_LIMIT_CREATIONS_PER_IP`                            | non (10)          | Créations par visiteur et par fenêtre                   |
+| `RATE_LIMIT_CREATIONS_GLOBAL`                            | non (200)         | Créations au total par fenêtre                          |
+| `RATE_LIMIT_WINDOW_SECONDS`                              | non (3600)        | Durée de la fenêtre                                     |
+| `RETENTION_MONTHS`                                       | non (12)          | Durée de conservation                                   |
+| `LOG_LEVEL`                                              | non (INFO)        | Niveau des logs                                         |
+| `LLM_PROVIDER`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | non (`fake`)      | Vrai générateur : les trois ensemble                    |
+| `LLM_DAILY_BUDGET_USD`                                   | non (0.50)        | Arrêt net de l’IA pour tout le site, par jour           |
+| `GEOCODER`                                               | non (`nominatim`) | `off` coupe la recherche de lieux                       |
+| `GEOCODER_USER_AGENT`                                    | conseillé         | Nom et contact donnés à OpenStreetMap                   |
+| `RATE_LIMIT_PLACE_SEARCHES_PER_IP`                       | non (40)          | Recherches de lieu par visiteur et par fenêtre          |
 
 Le fichier `.env.prod` est ignoré par Git. Il ne doit jamais être commité.
 
@@ -84,7 +91,7 @@ Le fichier `.env.prod` est ignoré par Git. Il ne doit jamais être commité.
 deploy/deploy.sh
 ```
 
-Le script récupère `origin/main`, construit les images, sauvegarde la base, applique les migrations, redémarre et vérifie `/api/ready`. Il s’arrête si des fichiers suivis ont été modifiés sur le serveur.
+Le script récupère `origin/main` (fusionne d’abord `refonte` dans `main`, ou donne le commit voulu : `deploy/deploy.sh origin/refonte`), construit les images, sauvegarde la base, applique les migrations, redémarre et vérifie `/api/ready`. Il s’arrête si des fichiers suivis ont été modifiés sur le serveur.
 
 Il garde la trace de chaque déploiement dans `deploy/.deploy-history` : date, version précédente, sauvegarde prise juste avant.
 
@@ -110,11 +117,19 @@ Les fichiers vont dans `/var/backups/runaway` (variable `BACKUP_DIR`), sont lisi
 
 Crée le fichier de log avec les bons droits, ou choisis un chemin dans ton dossier personnel. Une sauvegarde contient les voyages et les empreintes des clés : traite-la comme une donnée sensible, surtout si tu la copies ailleurs.
 
-### 8. Purge de conservation (facultatif)
+### 8. Purge de conservation
+
+Rien à faire : le service `purge` supprime chaque jour les voyages que personne n’a ouverts depuis `RETENTION_MONTHS` mois, avec leur historique. Il écrit une ligne de résumé à chaque passage :
 
 ```bash
-docker compose --env-file .env.prod -f compose.prod.yaml run --rm --no-deps api python -m app.retention          # comptage
-docker compose --env-file .env.prod -f compose.prod.yaml run --rm --no-deps api python -m app.retention --apply  # suppression
+docker compose --env-file .env.prod -f compose.prod.yaml logs purge
+```
+
+Pour compter sans rien supprimer, ou pour connaître le coût de l’IA :
+
+```bash
+docker compose --env-file .env.prod -f compose.prod.yaml exec api python -m app.retention
+docker compose --env-file .env.prod -f compose.prod.yaml exec api python -m app.spending
 ```
 
 ## Restaurer une sauvegarde
@@ -163,14 +178,13 @@ Non implémenté. Si le site et l’API avaient chacun leur domaine :
 
 ## Ce qui a été testé
 
-Docker n’est pas disponible sur le poste de développement. Les tests tournent donc sur un runner GitHub Actions (workflow `Déploiement à blanc`), avec `DOMAIN=localhost` et un certificat interne de Caddy. `deploy/test-stack.sh` et `deploy/test-backup-restore.sh` peuvent aussi être lancés sur une machine avec Docker. **Ils détruisent des données et ne doivent jamais viser un serveur réel** (le second refuse de démarrer si `DOMAIN` n’est pas `localhost`).
+`deploy/test-stack.sh` et `deploy/test-backup-restore.sh` se lancent sur une machine avec Docker, et dans la CI (`Déploiement à blanc`), avec `DOMAIN=localhost` et un certificat interne de Caddy. **Ils détruisent des données et ne doivent jamais viser un serveur réel** (le second refuse de démarrer si `DOMAIN` n’est pas `localhost`).
 
-Vérifié : construction des images, déploiement en une commande (deux fois de suite), redirection HTTPS, en-têtes de sécurité, API et base non publiées, utilisateurs non privilégiés, absence du mot de passe dans les images, quota séparé par visiteur, `X-Forwarded-For` ignoré hors du proxy, absence d’adresses IP et de jetons dans les logs, cycle sauvegarde puis restauration avec comparaison d’empreinte.
+Vérifié : construction des images, déploiement en une commande (deux fois de suite), redirection HTTPS, en-têtes de sécurité et politique de contenu, documentation de l’API fermée, API et base non publiées, purge, utilisateurs non privilégiés, absence du mot de passe dans les images, quota séparé par visiteur, `X-Forwarded-For` ignoré hors du proxy, absence d’adresses IP et de jetons dans les journaux, sauvegarde puis restauration avec comparaison d’empreinte (historique compris), **montée depuis la version d’origine puis retour arrière avec une migration entre les deux**.
 
-Non vérifié : un vrai certificat Let’s Encrypt, un vrai VPS, un retour arrière entre deux versions réellement différentes, la tâche `cron`.
+Non vérifié : un vrai certificat Let’s Encrypt, un vrai VPS, la tâche `cron`, un vrai appel à OpenRouter ou à OpenStreetMap depuis le serveur.
 
 ## Limites connues
 
-- Pas de politique de sécurité de contenu (CSP) : `index.html` charge ses polices avec un attribut `onload` en ligne, à revoir avant d’en ajouter une.
 - Un seul worker uvicorn : le quota est en mémoire. Passer à plusieurs instances demanderait un quota partagé.
 - Les images de base suivent des étiquettes (`caddy:2-alpine`, `postgres:17-alpine`), pas des empreintes figées : `deploy.sh` récupère leurs mises à jour.
