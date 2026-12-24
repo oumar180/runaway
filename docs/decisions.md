@@ -55,12 +55,12 @@ Chaque écriture enregistre l’état complet du voyage (`trip_versions`) dans l
 `POST /preview` applique le changement en mémoire et renvoie les conséquences. `PUT /preferences` refait le même calcul avant d’écrire : l’aperçu et le résultat ne peuvent pas diverger. Les règles sont dans `changes.py`, sans base ni réseau.
 
 - Raccourcir retire les dernières journées. Si l’une contient une activité gardée, le changement est refusé et l’interface dit laquelle.
-- Un montant « par nuit » ou « par jour » suit la durée. Un montant « pour le séjour » est marqué à revoir, comme le transport si l’on change de ville ou de dates.
+- Un montant « par nuit » ou « par jour » suit la durée. Un montant « pour le séjour » est marqué à revoir quand la durée change, sauf le transport. Décaler les dates met en doute le transport et le logement, changer le groupe met en doute ce qui est partagé, changer de ville met tout en doute.
 - Tant qu’un montant est à revoir, le verdict reste « impossible de conclure ».
 
 ## 11. L’IA propose, le serveur contrôle
 
-Le modèle reçoit la destination, les dates, le nombre de voyageurs et l’ambiance. Jamais le plafond, le budget ni les notes : il ne pourrait qu’inventer des prix. La réponse suit un schéma imposé, puis `check_programme` refuse tout prix et tout horaire. Une seule correction est demandée, ensuite c’est un échec annoncé.
+Le modèle reçoit la destination, la ville de départ, le nombre de journées, le mois, le nombre de voyageurs et l’ambiance. Jamais le plafond, le budget ni les notes : il ne pourrait qu’inventer des prix. La réponse suit un schéma imposé, puis `check_programme` refuse tout prix et tout horaire. Une seule correction est demandée, ensuite c’est un échec annoncé.
 
 Le coût est **réservé avant l’appel** dans la base, puis ajusté : deux demandes simultanées ne peuvent pas dépasser le budget du jour. Après un échec, l’interface propose la trame simple. Elle ne la substitue jamais en silence.
 
