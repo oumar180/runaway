@@ -64,6 +64,9 @@ def configure_logging(level: str = "INFO") -> None:
         logger.propagate = True
     # Replaced by our own request log, which has the request id and no query string.
     logging.getLogger("uvicorn.access").disabled = True
+    # These write full addresses, search texts included.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     _configured = True
 
 

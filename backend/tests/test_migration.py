@@ -79,3 +79,43 @@ def test_existing_trips_get_a_full_retention_period(tmp_path, monkeypatch):
         assert connection.execute(text("SELECT count(*) FROM trips")).scalar_one() == 1
     command.upgrade(config, "head")
     engine.dispose()
+
+
+def test_a_trip_from_before_the_history_can_go_back_to_its_first_state(tmp_path, monkeypatch):
+    # From 0003 to 0004: no version is invented, the state before the first change is kept.
+    url = f"sqlite:///{tmp_path / 'history.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config("alembic.ini")
+    command.upgrade(config, "0003")
+    engine = create_engine(url)
+    itinerary = {"title": "Ancien", "days": [{"number": 1, "title": "Jour 1", "stops": [
+        {"name": "Temps libre", "city": "Nantes", "description": "V3", "category": "temps_libre",
+         "locked": False, "needs_review": False}]}]}
+    prefs = {"departure": "paris", "destination": "Nantes", "start_date": "2027-01-01",
+             "end_date": "2027-01-01", "travelers": 2, "budget_cents": 20000, "style": "culture"}
+    lines = [{"key": "transport", "low": 100, "central": 200, "high": 300, "shared": False}]
+    trip_id, token = "33333333-3333-3333-3333-333333333333", "cle-organisateur"
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO trips (id, created_at, read_token_hash, edit_token_hash, revision, is_example, preferences, "
+            "itinerary, budget, budget_inputs, generator, last_opened_at) VALUES (:id, '2026-11-01 10:00:00', :read, "
+            ":edit, 4, 0, :prefs, :itinerary, '{}', :inputs, 'fake', '2026-11-01 10:00:00')"),
+            {"id": trip_id, "read": "0" * 64, "edit": hashlib.sha256(token.encode()).hexdigest(),
+             "prefs": json.dumps(prefs), "itinerary": json.dumps(itinerary), "inputs": json.dumps({"lines": lines})})
+    engine.dispose()
+
+    command.upgrade(config, "head")
+    headers = {"Authorization": f"Bearer {token}"}
+    with TestClient(create_app(url)) as client:
+        path = f"/trips/{trip_id}"
+        before = client.get(path, headers=headers).json()
+        assert before["budget_lines"][0]["unit"] == "stay" and before["itinerary"]["days"][0]["stops"][0]["id"] == "j1-0"
+        assert client.get(f"{path}/versions", headers=headers).json()["versions"] == []
+        client.patch(f"{path}/days/1/stops/0", json={"expected_revision": 4, "name": "Changé"}, headers=headers)
+        versions = client.get(f"{path}/versions", headers=headers).json()["versions"]
+        assert [v["revision"] for v in versions] == [5, 4]
+        back = client.post(f"{path}/versions/4/restore", json={"expected_revision": 5}, headers=headers).json()
+        assert back["revision"] == 6 and back["itinerary"]["days"][0]["stops"][0]["name"] == "Temps libre"
+
+    command.downgrade(config, "0003")
+    command.upgrade(config, "head")

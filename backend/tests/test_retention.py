@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import select, update
 
-from app.models import Trip
+from app.models import Trip, TripVersion
 from app.retention import months_before, purge_inactive_trips
 
 
@@ -24,6 +24,11 @@ def set_last_opened(client, trip_id, value):
 def last_opened(client, trip_id):
     with client.app.state.engine.connect() as connection:
         return connection.execute(select(Trip.last_opened_at, Trip.revision).where(Trip.id == trip_id)).one()
+
+
+def as_utc(value):
+    # SQLite returns naive UTC dates, PostgreSQL aware ones in the time zone of its session.
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 def exists(client, trip_id):
@@ -71,7 +76,7 @@ def test_reading_refreshes_last_opened_without_new_revision(client, trip):
     data = client.get(f"/trips/{trip['id']}", headers=auth(trip["read_token"])).json()
     assert data["retention_months"] == 12
     opened, revision = last_opened(client, trip["id"])
-    assert opened.replace(tzinfo=timezone.utc) > datetime.now(timezone.utc) - timedelta(minutes=5)
+    assert as_utc(opened) > datetime.now(timezone.utc) - timedelta(minutes=5)
     assert revision == 1
     # A second read the same day does not write again.
     client.get(f"/trips/{trip['id']}", headers=auth(trip["read_token"]))
@@ -82,7 +87,7 @@ def test_wrong_secret_does_not_refresh_last_opened(client, trip):
     old = datetime(2025, 1, 1, tzinfo=timezone.utc)
     set_last_opened(client, trip["id"], old)
     assert client.get(f"/trips/{trip['id']}", headers=auth("mauvaise-cle")).status_code == 404
-    assert last_opened(client, trip["id"])[0].replace(tzinfo=timezone.utc) == old
+    assert as_utc(last_opened(client, trip["id"])[0]) == old
 
 
 # ---------- Purge ----------
@@ -114,6 +119,19 @@ def test_purge_removes_only_trips_unopened_for_too_long(client, payload):
     assert done["applied"] is True and done["trips"] >= 1
     assert not exists(client, old)
     assert exists(client, recent) and exists(client, unknown)
+
+
+def test_purge_and_deletion_take_the_history_with_them(client, payload):
+    def versions(trip_id):
+        with client.app.state.engine.connect() as connection:
+            return len(connection.execute(select(TripVersion.id).where(TripVersion.trip_id == trip_id)).all())
+
+    purged, deleted = (client.post("/trips", json=payload).json() for _ in range(2))
+    assert versions(purged["id"]) == versions(deleted["id"]) == 1
+    set_last_opened(client, purged["id"], datetime(2020, 1, 1, tzinfo=timezone.utc))
+    purge_inactive_trips(client.app.state.engine, 12, now=datetime(2022, 1, 1, tzinfo=timezone.utc), apply=True)
+    assert client.delete(f"/trips/{deleted['id']}", headers=auth(deleted["edit_token"])).status_code == 204
+    assert versions(purged["id"]) == versions(deleted["id"]) == 0
 
 
 def test_purge_refuses_a_zero_retention(client):

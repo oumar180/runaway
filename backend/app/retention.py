@@ -1,22 +1,25 @@
 """Retention: a trip nobody has opened for N months can be purged.
 
-Not scheduled anywhere yet. Run it by hand, from the backend folder:
+In production, compose.prod.yaml runs it once a day. By hand, from the backend folder:
 
     python -m app.retention              # dry run: counts, deletes nothing
     python -m app.retention --apply      # deletes for real
     python -m app.retention --months 6   # other retention than RETENTION_MONTHS
+    python -m app.retention --apply --every-hours 24   # keeps running
 """
 import argparse
 import calendar
 import json
+import time
 from datetime import datetime, timezone
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import Settings, database_url
 from app.db import make_database
-from app.models import Trip
+from app.models import Trip, TripVersion
 
 
 def months_before(moment: datetime, months: int) -> datetime:
@@ -38,6 +41,8 @@ def purge_inactive_trips(engine: Engine, months: int, now: datetime | None = Non
     stale = Trip.last_opened_at.is_not(None) & (Trip.last_opened_at < cutoff)
     with engine.begin() as connection:
         if apply:
+            # Explicit: SQLite does not follow the foreign key.
+            connection.execute(delete(TripVersion).where(TripVersion.trip_id.in_(select(Trip.id).where(stale))))
             count = connection.execute(delete(Trip).where(stale)).rowcount
         else:
             count = connection.execute(select(func.count()).select_from(Trip).where(stale)).scalar_one()
@@ -48,10 +53,21 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Purge des voyages non ouverts depuis N mois.")
     parser.add_argument("--months", type=int, default=Settings.from_env().retention_months)
     parser.add_argument("--apply", action="store_true", help="supprimer réellement (sinon : simple comptage)")
+    parser.add_argument("--every-hours", type=float, help="recommencer à cet intervalle, sans s’arrêter")
     args = parser.parse_args(argv)
     engine, _ = make_database(database_url())
     try:
-        print(json.dumps(purge_inactive_trips(engine, args.months, apply=args.apply), ensure_ascii=False))
+        while True:
+            try:
+                result = purge_inactive_trips(engine, args.months, apply=args.apply)
+                print(json.dumps(result, ensure_ascii=False), flush=True)
+            except SQLAlchemyError:
+                if not args.every_hours:
+                    raise
+                print(json.dumps({"error": "base indisponible, nouvel essai plus tard"}, ensure_ascii=False), flush=True)
+            if not args.every_hours:
+                break
+            time.sleep(args.every_hours * 3600)
     finally:
         engine.dispose()
 
