@@ -7,3 +7,5 @@ backend/
 *.db
 # Keeps its YAML anchors readable
 .github/workflows/deploy-check.yml
+frontend/test-results/
+frontend/playwright-report/

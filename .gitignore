@@ -11,3 +11,7 @@ dist/
 *.egg-info/
 .env.prod
 deploy/.deploy-history
+runaway.log
+.env.local
+frontend/test-results/
+frontend/playwright-report/
