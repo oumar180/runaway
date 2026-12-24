@@ -27,6 +27,8 @@ check "API /api/ready (base migrée)" 200 "$(curl -sk -o /dev/null -w '%{http_co
 HEADERS="$(curl -skI https://localhost/)"
 printf '%s' "$HEADERS" | grep -qi '^strict-transport-security:'; check "en-tête HSTS" 0 "$?"
 printf '%s' "$HEADERS" | grep -qi '^x-content-type-options: nosniff'; check "en-tête nosniff" 0 "$?"
+printf '%s' "$HEADERS" | grep -qi "^content-security-policy: default-src 'none'"; check "politique de sécurité de contenu" 0 "$?"
+check "documentation de l'API fermée" 404 "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/api/docs)"
 printf '%s' "$HEADERS" | grep -qi '^server:'; check "pas d'en-tête Server" 1 "$?"
 
 echo "== Rien d'autre n'est exposé"
@@ -34,8 +36,11 @@ check "API non publiée sur l'hôte" 000 "$(curl -s -m 3 -o /dev/null -w '%{http
 timeout 3 bash -c '< /dev/tcp/127.0.0.1/5432' 2> /dev/null; check "base non publiée sur l'hôte" 1 "$?"
 check "base injoignable depuis le réseau public" 1 "$(docker run --rm --network runaway_edge postgres:17-alpine sh -c 'pg_isready -h db -t 3 > /dev/null 2>&1; [ $? -eq 0 ] && echo 0 || echo 1')"
 
+echo "== Nettoyage quotidien"
+compose logs --no-color --no-log-prefix purge 2>&1 | grep -q '"applied": true'; check "la purge a tourné" 0 "$?"
+
 echo "== Utilisateurs non privilégiés"
-for service in api web; do
+for service in api web purge; do
   ID="$(compose exec -T "$service" id -u | tr -d '\r')"
   [ "$ID" != "0" ]; check "$service sans root (uid $ID)" 0 "$?"
 done

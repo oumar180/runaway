@@ -4,7 +4,7 @@ FROM python:3.12-slim AS build
 WORKDIR /build
 COPY requirements.lock .
 # The lock file also pins the test tools: they stay out of the production image.
-RUN grep -viE '^(pytest|pluggy|iniconfig|pygments|packaging|httpx|httpcore|certifi)==' requirements.lock > requirements.prod \
+RUN grep -viE '^(pytest|pluggy|iniconfig|pygments|packaging)==' requirements.lock > requirements.prod \
     && pip install --no-cache-dir --prefix=/install -r requirements.prod
 
 FROM python:3.12-slim

@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 ENV_FILE=.env.prod
 compose() { docker compose --env-file "$ENV_FILE" -f compose.prod.yaml "$@"; }
 sql() { compose exec -T db sh -c 'psql -X -A -t -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<< "$1"; }
-fingerprint() { sql "SELECT count(*) || ' ' || coalesce(md5(string_agg(t::text, '|' ORDER BY id)), 'vide') FROM trips t;"; }
+# The trips and their history, together.
+fingerprint() { sql "SELECT (SELECT count(*) || ' ' || coalesce(md5(string_agg(t::text, '|' ORDER BY id)), 'vide') FROM trips t) || ' ' || (SELECT count(*) || ' ' || coalesce(md5(string_agg(v::text, '|' ORDER BY id)), 'vide') FROM trip_versions v);"; }
 # A client inside the edge network, with its own address, seen by the proxy like a visitor.
 client() { local ip="$1"; shift; docker run --rm --network runaway_edge --ip "$ip" curlimages/curl:latest --resolve localhost:443:172.30.0.10 --silent --insecure --max-time 20 "$@"; }
 
@@ -49,7 +50,7 @@ echo "Fichier : $FILE, $SIZE octets, droits $MODE, en $BACKUP_MS ms"
 [ "$MODE" = "600" ] || { echo "ÉCHEC : la sauvegarde est lisible par d'autres." >&2; exit 1; }
 
 echo "== Destruction"
-sql 'TRUNCATE trips;' > /dev/null
+sql 'TRUNCATE trips CASCADE;' > /dev/null
 DESTROYED="$(sql 'SELECT count(*) FROM trips;')"
 echo "Voyages après destruction : $DESTROYED"
 [ "$DESTROYED" = "0" ] || { echo "ÉCHEC : la destruction n'a pas eu lieu." >&2; exit 1; }
