@@ -46,10 +46,10 @@ Fichiers : `backend/app/` (nouveaux : `changes.py`, `places.py`, `spending.py`),
 - **Pile de production** lancée sur une machine Docker avec `DOMAIN=localhost` : `deploy.sh`, tous les contrôles de `test-stack.sh`, sauvegarde et restauration avec empreinte identique, historique compris.
 - **Montée depuis la version d’origine puis retour arrière**, entre deux versions réellement différentes : le voyage créé avant est relu et modifiable après, et il est intact après le retour.
 - `demarrer.sh` et `compose.local.yaml` depuis une copie neuve du dépôt.
+- **CI du fork, avec les images officielles** (PostgreSQL 17, Caddy, nginx) : les quatre jobs passent, « Déploiement à blanc » compris. La montée et le retour arrière, eux, n’ont été faits que sur ma machine de test, avec des images de remplacement (Caddy 2.6, PostgreSQL 16).
 
 ### Limites
 
-- Les images officielles n’étaient pas accessibles sur la machine de test : la pile a tourné sur des images de remplacement (Ubuntu 24.04, Caddy 2.6, PostgreSQL 16). La CI utilise les vraies.
 - **Aucun vrai appel** à OpenRouter ni à OpenStreetMap : les deux sont testés avec des réponses simulées.
 - Pas de vrai serveur, de vrai certificat, ni de tâche `cron`.
 - Pas de lecteur d’écran réel, pas de Safari, pas de Firefox, pas de téléphone réel.
