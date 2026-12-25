@@ -1,160 +1,160 @@
 # Runaway
 
-**Des envies en vrac. Un départ ensemble.**
+**Scattered wishes. One departure together.**
 
-Runaway aide un groupe d’amis à décider d’un voyage à petit budget, au départ de Paris ou de Toulouse. Un voyage de groupe change sans cesse : une nuit de plus, un ami en moins, une activité remplacée. L’application tient en trois gestes.
+Runaway helps a group of friends decide on a low-budget trip, leaving from Paris or Toulouse. A group trip never stops changing: one more night, one friend fewer, an activity replaced. The application comes down to three gestures.
 
-- **On garde** : une décision prise se verrouille. Personne ne la change par erreur.
-- **On change** : chaque modification se compare, avant et après, puis se valide. On peut toujours revenir en arrière.
-- **Ça implique** : avant d’appliquer une nuit ou un voyageur de plus, on voit le nouveau budget, les journées à imaginer et les montants à revoir.
+- **Keep** (« On garde »): a decision that is made gets locked. Nobody changes it by mistake.
+- **Change** (« On change »): every edit is compared, before and after, then confirmed. You can always go back.
+- **What it implies** (« Ça implique »): before adding a night or a traveller, you see the new budget, the days left to plan and the amounts to review.
 
-Deux règles tiennent tout le reste. **Un montant inconnu n’est pas un montant nul** : tant qu’il manque un poste, Runaway ne dit jamais que le voyage tient dans le budget. **Rien n’est inventé** : aucun prix, aucun horaire, aucun lieu présenté comme vérifié alors qu’il ne l’est pas.
+Two rules hold everything else together. **An unknown amount is not zero**: as long as an item is missing, Runaway never says the trip fits the budget. **Nothing is made up**: no price, no opening time, no place presented as verified when it is not.
 
-Ce dépôt est le fork d’[oumar180](https://github.com/oumar180), parti de [Fanel-B/runaway](https://github.com/Fanel-B/runaway). La branche `refonte` ajoute le nouveau design, la modification complète du voyage, l’historique, la carte, les lieux et le générateur réel.
+This repository is [oumar180](https://github.com/oumar180)’s fork of [Fanel-B/runaway](https://github.com/Fanel-B/runaway). The `refonte` branch adds the new design, full trip editing, history, the map, places and the real generator. The interface and the other documents are in French.
 
-## Essayer
+## Try it
 
-### Avec Docker, rien d’autre à installer
+### With Docker, nothing else to install
 
 ```bash
 docker compose -f compose.local.yaml up --build
 ```
 
-Puis ouvrir http://localhost:8088. `Ctrl + C` arrête tout, les voyages sont gardés. Pour tout effacer : `docker compose -f compose.local.yaml down -v`.
+Then open http://localhost:8088. `Ctrl + C` stops everything and trips are kept. To erase it all: `docker compose -f compose.local.yaml down -v`.
 
-### Sans Docker, sur Linux ou macOS
+### Without Docker, on Linux or macOS
 
-Il faut Python 3.11 ou plus et Node 22 ou plus.
+You need Python 3.11 or later and Node 22 or later.
 
 ```bash
 ./demarrer.sh
 ```
 
-Le script installe ce qui manque dans le dossier du projet, prépare la base, lance l’API et l’interface, puis affiche l’adresse. Si un port est pris, il prend le suivant.
+The script installs what is missing inside the project folder, prepares the database, starts the API and the interface, then prints the address. If a port is taken, it uses the next one.
 
-### Sous Windows
+### On Windows
 
-Voir [MISE_A_JOUR_WINDOWS.md](MISE_A_JOUR_WINDOWS.md).
+See [MISE_A_JOUR_WINDOWS.md](MISE_A_JOUR_WINDOWS.md) (in French).
 
-## Ce que fait l’application
+## What the application does
 
-- **Accueil** : une phrase à compléter (« On part de… vers… à… avec… »), qui remplit le formulaire. Les voyages déjà ouverts dans ce navigateur sont juste en dessous.
-- **Programme** : une borne kilométrique par jour, les activités du matin au soir. On ajoute, modifie, déplace, retire, verrouille. Chaque geste s’annule d’un clic.
-- **Carte** : un plan sans fond de carte, avec trois états visibles : supposé, localisé, confirmé. Seuls les lieux situés sont à l’échelle. La recherche de lieu se fait à la demande, avec OpenStreetMap.
-- **Budget** : trois scénarios, cinq postes, montants par personne ou pour le groupe, pour le séjour, par nuit ou par jour. Tout est calculé par le serveur. Quand le voyage change, les montants qui en dépendent sont marqués « à revoir ».
-- **Historique** : chaque modification laisse une version. On compare, on revient, et ce retour s’annule aussi. Les 60 dernières sont gardées.
-- **Carnet** : lien de lecture pour les amis, clé d’organisateur, impression, export, suppression définitive. Le lien et la clé se changent s’ils ont fuité.
+- **Home**: a sentence to complete (“We leave from… to… with… people and…”), which fills in the form. Trips already opened in this browser are listed just below.
+- **Programme**: one milestone per day, activities from morning to evening. You add, edit, move, remove and lock. Each action can be undone in one click.
+- **Map**: a plan without a background map, with three visible states: assumed, located, confirmed. Only located places are to scale. Place search runs on demand, with OpenStreetMap.
+- **Budget**: three scenarios, five items, amounts per person or for the group, for the stay, per night or per day. Everything is computed by the server. When the trip changes, the amounts that depend on it are marked “to review”.
+- **History**: every change leaves a version. You compare, you go back, and going back can be undone too. The last 60 are kept.
+- **Notebook**: read-only link for friends, organiser key, printing, export, permanent deletion. The link and the key can be renewed if they leak.
 
-Aucun compte. Un lien de lecture permet de lire, une clé d’édition permet de modifier, et le serveur ne garde que leurs empreintes.
+No accounts. A read link lets you read, an edit key lets you edit, and the server only keeps their fingerprints.
 
-### Une vraie IA, en option
+### A real AI, optional
 
-Sans réglage, un nouveau voyage reçoit une **trame de départ** : des journées à remplir, sans lieu ni prix. Avec une clé [OpenRouter](https://openrouter.ai), un modèle propose un premier programme. Le serveur refuse alors toute réponse qui contient un prix ou un horaire, s’arrête à un budget quotidien, et ne montre jamais une trame à la place d’une réponse de l’IA sans le dire.
+Without any setting, a new trip gets a **starting outline**: days to fill in, with no place and no price. With an [OpenRouter](https://openrouter.ai) key, a model suggests a first programme. The server then refuses any answer that contains a price or a time, stops at a daily budget, and never shows an outline in place of an AI answer without saying so.
 
-La clé se met dans un fichier `.env.local` à la racine (ignoré par Git), lu par `./demarrer.sh` :
+The key goes into a `.env.local` file at the root (ignored by Git), read by `./demarrer.sh`:
 
 ```bash
 LLM_PROVIDER=openrouter
-OPENROUTER_API_KEY=la-clé
-OPENROUTER_MODEL=le-modèle
+OPENROUTER_API_KEY=your-key
+OPENROUTER_MODEL=your-model
 ```
 
-Avec Docker : `docker compose --env-file .env.local -f compose.local.yaml up --build`.
+With Docker: `docker compose --env-file .env.local -f compose.local.yaml up --build`.
 
-## Comment c’est fait
+## How it is built
 
-| Partie     | Choix                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------- |
-| Serveur    | FastAPI, SQLAlchemy, migrations Alembic 0001 à 0004, SQLite en local, PostgreSQL 17   |
-| Interface  | React 19 et Vite, CSS écrit à la main, polices et illustrations servies par le projet |
-| Production | Docker, Caddy (HTTPS), nginx, purge quotidienne, sauvegarde et restauration           |
-| Tests      | pytest, Vitest, Playwright et axe, vérification de la pile complète dans la CI        |
+| Part       | Choice                                                                              |
+| ---------- | ----------------------------------------------------------------------------------- |
+| Server     | FastAPI, SQLAlchemy, Alembic migrations 0001 to 0004, SQLite locally, PostgreSQL 17 |
+| Interface  | React 19 and Vite, hand-written CSS, fonts and illustrations served by the project  |
+| Production | Docker, Caddy (HTTPS), nginx, daily purge, backup and restore                       |
+| Tests      | pytest, Vitest, Playwright and axe, full stack checked in CI                        |
 
 ```text
-backend/app/main.py        routes, droits, écritures atomiques par révision, historique
-backend/app/budget.py      seul endroit où un montant est calculé
-backend/app/changes.py     effets d’un changement, sans base ni réseau
-backend/app/llm.py         trame de départ, client OpenRouter, contrôle des réponses
-backend/app/spending.py    budget quotidien de l’IA, et rapport de coût
-backend/app/places.py      recherche OpenStreetMap, une demande par seconde, réponses gardées
-backend/app/retention.py   purge des voyages que personne n’ouvre
-frontend/src/components/   écrans et dialogues
-frontend/src/lib/          appels à l’API, formats, disposition de la carte, stockage du navigateur
-frontend/src/styles/       tokens.css porte toutes les couleurs et tous les espacements
-frontend/e2e/              parcours complets dans un vrai navigateur
-docs/                      décisions, direction artistique, déploiement
+backend/app/main.py        routes, permissions, atomic writes by revision, history
+backend/app/budget.py      the only place where an amount is computed
+backend/app/changes.py     effects of a change, without database or network
+backend/app/llm.py         starting outline, OpenRouter client, answer checks
+backend/app/spending.py    daily AI budget and cost report
+backend/app/places.py      OpenStreetMap search, one request per second, answers kept
+backend/app/retention.py   purge of trips nobody opens
+frontend/src/components/   screens and dialogs
+frontend/src/lib/          API calls, formats, map layout, browser storage
+frontend/src/styles/       tokens.css holds every colour and every spacing
+frontend/e2e/              full journeys in a real browser
+docs/                      decisions, art direction, deployment
 ```
 
-Les choix sont expliqués dans [docs/decisions.md](docs/decisions.md), le design dans [docs/DIRECTION_ARTISTIQUE.md](docs/DIRECTION_ARTISTIQUE.md).
+The choices are explained in [docs/decisions.md](docs/decisions.md), the design in [docs/DIRECTION_ARTISTIQUE.md](docs/DIRECTION_ARTISTIQUE.md).
 
 ## Configuration
 
-Toutes les variables sont dans [.env.example](.env.example). L’API lit l’environnement du terminal, pas le fichier `.env` (réservé à `compose.yaml`).
+Every variable is in [.env.example](.env.example). The API reads the terminal environment, not the `.env` file (reserved for `compose.yaml`).
 
-| Variable                                  | Défaut                   | Rôle                                                            |
+| Variable                                  | Default                  | Role                                                            |
 | ----------------------------------------- | ------------------------ | --------------------------------------------------------------- |
-| `DATABASE_URL`                            | `sqlite:///./runaway.db` | Base de données                                                 |
-| `LLM_PROVIDER`                            | `fake`                   | `fake` : trame de départ. `openrouter` : vrai modèle            |
-| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`  | vides                    | Obligatoires avec `openrouter`                                  |
-| `LLM_DAILY_BUDGET_USD`                    | `0.50`                   | Arrêt net pour tout le site, par jour                           |
-| `LLM_TIMEOUT_SECONDS`                     | `45`                     | Attente maximale d’une réponse                                  |
-| `GEOCODER`                                | `nominatim`              | `off` coupe toute recherche de lieu                             |
-| `GEOCODER_USER_AGENT`                     | nom du projet            | Se présenter à OpenStreetMap, avec un contact                   |
-| `RATE_LIMIT_PLACE_SEARCHES_PER_IP`        | `40`                     | Recherches de lieu par visiteur et par fenêtre                  |
-| `RATE_LIMIT_CREATIONS_PER_IP`, `…_GLOBAL` | `10`, `200`              | Créations de voyages, par visiteur et au total                  |
-| `RATE_LIMIT_WINDOW_SECONDS`               | `3600`                   | Durée de la fenêtre                                             |
-| `RETENTION_MONTHS`                        | `12`                     | Durée sans ouverture avant la purge                             |
-| `CORS_ORIGINS`                            | vide                     | Seulement si le site et l’API ont deux domaines. `*` est refusé |
-| `API_DOCS`                                | `on`                     | Documentation interactive sur `/docs`, coupée en production     |
-| `LOG_LEVEL`                               | `INFO`                   | Niveau des journaux JSON                                        |
-| `VITE_API_URL`                            | `/api`                   | Adresse de l’API vue par l’interface, lue à la construction     |
+| `DATABASE_URL`                            | `sqlite:///./runaway.db` | Database                                                        |
+| `LLM_PROVIDER`                            | `fake`                   | `fake`: starting outline. `openrouter`: real model              |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`  | empty                    | Required with `openrouter`                                      |
+| `LLM_DAILY_BUDGET_USD`                    | `0.50`                   | Hard stop for the whole site, per day                           |
+| `LLM_TIMEOUT_SECONDS`                     | `45`                     | Longest wait for an answer                                      |
+| `GEOCODER`                                | `nominatim`              | `off` disables every place search                               |
+| `GEOCODER_USER_AGENT`                     | project name             | Introduces you to OpenStreetMap, with a contact                 |
+| `RATE_LIMIT_PLACE_SEARCHES_PER_IP`        | `40`                     | Place searches per visitor and per window                       |
+| `RATE_LIMIT_CREATIONS_PER_IP`, `…_GLOBAL` | `10`, `200`              | Trip creations, per visitor and in total                        |
+| `RATE_LIMIT_WINDOW_SECONDS`               | `3600`                   | Length of the window                                            |
+| `RETENTION_MONTHS`                        | `12`                     | Time without being opened before the purge                      |
+| `CORS_ORIGINS`                            | empty                    | Only if the site and the API have two domains. `*` is refused   |
+| `API_DOCS`                                | `on`                     | Interactive documentation on `/docs`, disabled in production    |
+| `LOG_LEVEL`                               | `INFO`                   | Level of the JSON logs                                          |
+| `VITE_API_URL`                            | `/api`                   | Address of the API seen by the interface, read when it is built |
 
-Les journaux contiennent une ligne JSON par requête, sans en-tête, sans corps, sans adresse IP, et tout ce qui ressemble à un secret est masqué.
+The logs contain one JSON line per request, without headers, bodies or IP addresses, and anything that looks like a secret is masked.
 
-Deux commandes utiles, depuis `backend` : `python -m app.spending` montre le coût de l’IA, `python -m app.retention` compte les voyages à purger (`--apply` les supprime).
+Two useful commands, from `backend`: `python -m app.spending` shows the cost of the AI, `python -m app.retention` counts the trips to purge (`--apply` deletes them).
 
 ## API
 
-Les clés passent dans `Authorization: Bearer …`. Chaque écriture envoie `expected_revision` : si quelqu’un est passé avant, le serveur répond `409` et rien n’est écrasé. Un voyage inconnu et une mauvaise clé donnent le même `404`.
+Keys go into `Authorization: Bearer …`. Every write sends `expected_revision`: if somebody got there first, the server answers `409` and nothing is overwritten. An unknown trip and a wrong key give the same `404`.
 
-| Méthode           | Route                                            | Droit   |
-| ----------------- | ------------------------------------------------ | ------- |
-| `POST`            | `/trips`, `/trips/example`                       | aucun   |
-| `GET`             | `/trips/{id}`, `/trips/{id}/versions[/{rev}]`    | lecture |
-| `POST`            | `/trips/{id}/preview` (ça implique, sans écrire) | édition |
-| `PUT`             | `/trips/{id}/preferences`, `/trips/{id}/budget`  | édition |
-| `PATCH`           | `/trips/{id}/days/{j}`                           | édition |
-| `POST`            | `/trips/{id}/days/{j}/stops[/{i}/move]`          | édition |
-| `PATCH`, `DELETE` | `/trips/{id}/days/{j}/stops/{i}`                 | édition |
-| `PUT`             | `/trips/{id}/days/{j}/stops/{i}/lock`            | édition |
-| `POST`            | `/trips/{id}/places/search`                      | édition |
-| `PUT`, `DELETE`   | `/trips/{id}/days/{j}/stops/{i}/place`           | édition |
-| `POST`            | `/trips/{id}/versions/{rev}/restore`             | édition |
-| `POST`            | `/trips/{id}/keys/{read ou edit}`                | édition |
-| `DELETE`          | `/trips/{id}`                                    | édition |
+| Method            | Route                                               | Permission |
+| ----------------- | --------------------------------------------------- | ---------- |
+| `POST`            | `/trips`, `/trips/example`                          | none       |
+| `GET`             | `/trips/{id}`, `/trips/{id}/versions[/{rev}]`       | read       |
+| `POST`            | `/trips/{id}/preview` (what it implies, no writing) | edit       |
+| `PUT`             | `/trips/{id}/preferences`, `/trips/{id}/budget`     | edit       |
+| `PATCH`           | `/trips/{id}/days/{j}`                              | edit       |
+| `POST`            | `/trips/{id}/days/{j}/stops[/{i}/move]`             | edit       |
+| `PATCH`, `DELETE` | `/trips/{id}/days/{j}/stops/{i}`                    | edit       |
+| `PUT`             | `/trips/{id}/days/{j}/stops/{i}/lock`               | edit       |
+| `POST`            | `/trips/{id}/places/search`                         | edit       |
+| `PUT`, `DELETE`   | `/trips/{id}/days/{j}/stops/{i}/place`              | edit       |
+| `POST`            | `/trips/{id}/versions/{rev}/restore`                | edit       |
+| `POST`            | `/trips/{id}/keys/{read or edit}`                   | edit       |
+| `DELETE`          | `/trips/{id}`                                       | edit       |
 
-Le détail est sur http://127.0.0.1:8000/docs quand l’API tourne en local.
+Details are on http://127.0.0.1:8000/docs when the API runs locally.
 
 ## Tests
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest       # règles, droits, budget, historique, IA et lieux simulés
+cd backend && ../.venv/bin/python -m pytest       # rules, permissions, budget, history, simulated AI and places
 cd frontend && npm run test && npm run lint       # interface
-cd frontend && PYTHON=../.venv/bin/python npm run test:e2e   # parcours complets et accessibilité
+cd frontend && PYTHON=../.venv/bin/python npm run test:e2e   # full journeys and accessibility
 ```
 
-La dernière commande demande un navigateur : `npx playwright install chromium`, ou `CHROMIUM_PATH=/usr/bin/google-chrome` pour utiliser celui de la machine. Avec Python dans `.venv`, donner un chemin absolu ou relatif à `backend`.
+The last command needs a browser: `npx playwright install chromium`, or `CHROMIUM_PATH=/usr/bin/google-chrome` to use the one on the machine. With Python in `.venv`, give an absolute path or a path relative to `backend`.
 
-Ce qui a **réellement** été exécuté est noté dans le [journal](JOURNAL_DES_MODIFICATIONS.md).
+What was **actually** run is recorded in the [journal](JOURNAL_DES_MODIFICATIONS.md) (in French).
 
-## Mise en production
+## Going live
 
-**Rien n’est en ligne.** Tout est prêt et testé à blanc : images, HTTPS, sauvegarde, restauration, retour arrière. Il manque des décisions, listées dans [NEXT.md](NEXT.md), puis une commande : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md).
+**Nothing is online.** Everything is ready and rehearsed: images, HTTPS, backup, restore, rollback. What is missing is a few decisions, listed in [NEXT.md](NEXT.md), then one command: [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md).
 
-## Limites assumées
+## Accepted limits
 
-- Pas de compte : perdre la clé d’organisateur, c’est perdre le droit de modifier. Elle se sauvegarde dans l’onglet Carnet.
-- Une seule personne modifie à la fois. Deux onglets ne s’écrasent pas, mais rien n’est en temps réel.
-- Pas de réservation, de vol, de paiement ni de prix trouvés sur internet.
-- La position d’un lieu « supposé » est une mise en page, pas une information.
-- Le quota de créations vit en mémoire : une seule instance de l’API.
+- No accounts: losing the organiser key means losing the right to edit. It can be saved from the Notebook tab.
+- One person edits at a time. Two tabs do not overwrite each other, but nothing is real time.
+- No booking, flights, payment or prices found on the Internet.
+- The position of an “assumed” place is a layout, not information.
+- The creation quota lives in memory: a single instance of the API.
